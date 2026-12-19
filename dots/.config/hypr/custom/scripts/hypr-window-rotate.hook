@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = hyprland
+
+[Action]
+Description = Rebuilding hypr-window-rotate for updated Hyprland...
+When = PostTransaction
+Exec = /usr/bin/sudo -u nitesh /home/nitesh/.config/hypr/custom/scripts/rebuild-window-rotate.sh

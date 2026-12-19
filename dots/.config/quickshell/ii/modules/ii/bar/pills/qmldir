@@ -1,0 +1,4 @@
+module qs.modules.ii.bar.pills
+BarPillItem 1.0 BarPillItem.qml
+BarCapsule 1.0 BarCapsule.qml
+PillsBarContent 1.0 PillsBarContent.qml

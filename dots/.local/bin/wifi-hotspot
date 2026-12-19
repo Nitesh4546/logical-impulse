@@ -1,0 +1,630 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+BASE_IF="${BASE_IF:-wlp2s0}"
+AP_IF="${AP_IF:-ap0}"
+AP_MAC="${AP_MAC:-02:00:00:00:01:00}"
+CON_NAME="${CON_NAME:-Hotspot-ap0}"
+CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/wifi-hotspot.conf"
+BLOCKLIST_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/wifi-hotspot-blocklist.json"
+
+if [[ -f "$CONFIG_FILE" ]]; then
+    # shellcheck source=/dev/null
+    source "$CONFIG_FILE"
+fi
+
+run_root() {
+    if [[ $EUID -eq 0 ]]; then
+        "$@"
+    elif [[ -t 0 ]]; then
+        sudo "$@"
+    elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+        sudo -n "$@"
+    elif command -v pkexec >/dev/null 2>&1; then
+        local qs_polkit="$HOME/.config/quickshell/ii/polkit.qml"
+        if ! pgrep -f "quickshell/ii/polkit\\.qml" >/dev/null 2>&1 && ! pgrep -f "/usr/lib/polkit-kde-authentication-agent-1" >/dev/null 2>&1 && ! pgrep -x hyprpolkitagent >/dev/null 2>&1; then
+            if command -v qs >/dev/null 2>&1 && [[ -f "$qs_polkit" ]]; then
+                setsid -f qs -n -p "$qs_polkit" >/dev/null 2>&1
+                sleep 0.8
+            elif [[ -x /usr/lib/polkit-kde-authentication-agent-1 ]]; then
+                setsid -f /usr/lib/polkit-kde-authentication-agent-1 >/dev/null 2>&1
+                sleep 0.6
+            fi
+        fi
+        local rc=0
+        timeout 60 pkexec "$@" || rc=$?
+        if [[ $rc -eq 124 ]]; then
+            echo "Error: Authentication timed out (no responsive polkit agent)." >&2
+        fi
+        return $rc
+    else
+        echo "Error: root privileges required to run: $*" >&2
+        exit 1
+    fi
+}
+
+usage() {
+    cat <<EOF
+Usage: $(basename "$0") <command> [options]
+
+Commands:
+  up [SSID] [PASSWORD]   Create $AP_IF and start hotspot without disconnecting $BASE_IF
+  down                   Stop hotspot and remove $AP_IF
+  toggle                 Start hotspot if stopped, or stop it if running
+  kick <MAC>             Disconnect a connected client from the hotspot
+  block <MAC> [NAME]     Block a MAC address and disconnect the client
+  unblock <MAC>          Remove a MAC address from the block list
+  blocklist              List blocked MAC addresses in JSON
+  clients                List connected clients and data usage in JSON
+  status                 Show current Wi-Fi and hotspot interface status
+  setup-ufw              Add one-time UFW rules for DHCP, DNS, and forwarding on $AP_IF
+
+Options (for 'up'):
+  --ssid <name>          Hotspot SSID
+  --password <pass>      WPA2 password (minimum 8 characters)
+  --band <bg|a>          Wi-Fi band ('bg' = 2.4 GHz, 'a' = 5 GHz; default: bg)
+  --channel <num>        Force a specific Wi-Fi channel
+
+Optional config file: $CONFIG_FILE
+  HOTSPOT_SSID="MyHotspot"
+  HOTSPOT_PASSWORD="YourPassword"
+EOF
+}
+
+detect_base_channel_24() {
+    iw dev "$BASE_IF" info 2>/dev/null | awk '
+        /channel / {
+            ch = $2
+            if (ch >= 1 && ch <= 11) {
+                print ch
+            }
+        }
+    '
+}
+
+wait_for_nm_device() {
+    local i state
+    for i in $(seq 1 30); do
+        state=$(nmcli -t -f DEVICE,STATE device status 2>/dev/null | awk -F: -v dev="$AP_IF" '$1 == dev { print $2; exit }')
+        if [[ -n "$state" ]]; then
+            if [[ "$state" == "unmanaged" ]]; then
+                nmcli device set "$AP_IF" managed yes >/dev/null 2>&1 || true
+            elif [[ "$state" != "unavailable" ]]; then
+                return 0
+            fi
+        fi
+        sleep 0.2
+    done
+    echo "Timed out waiting for NetworkManager to recognize $AP_IF (last state: ${state:-none})" >&2
+    return 1
+}
+
+cmd_setup_ufw() {
+    if ! command -v ufw >/dev/null 2>&1; then
+        echo "ufw is not installed; skipping."
+        return 0
+    fi
+    if ! systemctl is-active --quiet ufw; then
+        echo "ufw.service is inactive (firewall is not running), so UFW rules are not needed."
+        echo "If you enable ufw later ('sudo systemctl enable --now ufw'), re-run this command."
+        return 0
+    fi
+    echo "Adding UFW rules for $AP_IF -> $BASE_IF..."
+    run_root bash -c '
+        ufw allow in on "$1" to any port 67 proto udp &&
+        ufw allow in on "$1" to any port 53 &&
+        ufw route allow in on "$1" out on "$2"
+    ' _ "$AP_IF" "$BASE_IF"
+}
+
+cmd_up() {
+    local ssid="${HOTSPOT_SSID:-}"
+    local password="${HOTSPOT_PASSWORD:-}"
+    local band=""
+    local channel=""
+
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --ssid)
+                ssid="${2:?Missing value for --ssid}"
+                shift 2
+                ;;
+            --password)
+                password="${2:?Missing value for --password}"
+                shift 2
+                ;;
+            --band)
+                band="${2:?Missing value for --band}"
+                shift 2
+                ;;
+            --channel)
+                channel="${2:?Missing value for --channel}"
+                shift 2
+                ;;
+            -h|--help)
+                usage
+                exit 0
+                ;;
+            *)
+                if [[ -z "$ssid" ]]; then
+                    ssid="$1"
+                elif [[ -z "$password" ]]; then
+                    password="$1"
+                else
+                    echo "Unexpected argument: $1" >&2
+                    usage
+                    exit 1
+                fi
+                shift
+                ;;
+        esac
+    done
+
+    if ! ip link show "$BASE_IF" >/dev/null 2>&1; then
+        echo "Error: base Wi-Fi interface '$BASE_IF' not found." >&2
+        exit 1
+    fi
+
+    local base_state
+    base_state=$(nmcli -t -f DEVICE,STATE device status | awk -F: -v dev="$BASE_IF" '$1 == dev { print $2; exit }')
+    if [[ "$base_state" != "connected" ]]; then
+        echo "Warning: $BASE_IF is currently '$base_state' (not connected)." >&2
+    fi
+
+    # Match 2.4 GHz channel when possible for single-channel stability;
+    # otherwise default to 2.4 GHz ('bg') to avoid 5 GHz 'no IR' / DFS issues.
+    if [[ -z "$band" && -z "$channel" ]]; then
+        band="bg"
+        local detected_ch
+        detected_ch="$(detect_base_channel_24 || true)"
+        if [[ -n "$detected_ch" ]]; then
+            channel="$detected_ch"
+        else
+            channel="1"
+        fi
+    fi
+
+    if ! ip link show "$AP_IF" >/dev/null 2>&1; then
+        echo "Creating virtual AP interface $AP_IF on $BASE_IF..."
+        run_root iw dev "$BASE_IF" interface add "$AP_IF" type __ap addr "$AP_MAC"
+    fi
+
+    wait_for_nm_device
+
+    local profile_exists=0
+    if nmcli -t -f NAME connection show | grep -Fxq "$CON_NAME"; then
+        profile_exists=1
+    fi
+
+    if [[ $profile_exists -eq 0 ]]; then
+        if [[ -z "$ssid" ]]; then
+            local default_host
+            default_host="$(hostnamectl hostname 2>/dev/null || cat /etc/hostname 2>/dev/null || echo archlinux)"
+            if [[ -t 0 ]]; then
+                read -r -p "Hotspot SSID [${default_host}-hotspot]: " ssid
+                ssid="${ssid:-${default_host}-hotspot}"
+            else
+                echo "Error: SSID required on first run (pass --ssid or set HOTSPOT_SSID in $CONFIG_FILE)." >&2
+                exit 1
+            fi
+        fi
+        if [[ -z "$password" ]]; then
+            if [[ -t 0 ]]; then
+                read -r -s -p "Hotspot WPA2 password (min 8 chars): " password
+                echo
+            else
+                echo "Error: password required on first run (pass --password or set HOTSPOT_PASSWORD in $CONFIG_FILE)." >&2
+                exit 1
+            fi
+        fi
+        if [[ ${#password} -lt 8 ]]; then
+            echo "Error: WPA2 password must be at least 8 characters." >&2
+            exit 1
+        fi
+
+        local add_args=(
+            connection add
+            type wifi
+            ifname "$AP_IF"
+            con-name "$CON_NAME"
+            autoconnect no
+            ssid "$ssid"
+            --
+            connection.interface-name "$AP_IF"
+            wifi.mode ap
+            ipv4.method shared
+            ipv6.method ignore
+            wifi-sec.key-mgmt wpa-psk
+            wifi-sec.psk "$password"
+        )
+        [[ -n "$band" ]] && add_args+=(wifi.band "$band")
+        [[ -n "$channel" ]] && add_args+=(wifi.channel "$channel")
+        nmcli "${add_args[@]}" >/dev/null
+    else
+        local mod_args=(connection modify "$CON_NAME" connection.interface-name "$AP_IF" autoconnect no)
+        [[ -n "$ssid" ]] && mod_args+=(802-11-wireless.ssid "$ssid")
+        if [[ -n "$password" ]]; then
+            if [[ ${#password} -lt 8 ]]; then
+                echo "Error: WPA2 password must be at least 8 characters." >&2
+                exit 1
+            fi
+            mod_args+=(802-11-wireless-security.psk "$password")
+        fi
+        [[ -n "$band" ]] && mod_args+=(802-11-wireless.band "$band")
+        if [[ -n "$channel" ]]; then
+            mod_args+=(802-11-wireless.channel "$channel")
+        else
+            mod_args+=(802-11-wireless.channel "")
+        fi
+        nmcli "${mod_args[@]}"
+    fi
+
+    echo "Starting hotspot '$CON_NAME' on $AP_IF..."
+    nmcli --wait 20 connection up "$CON_NAME"
+    apply_blocklist
+
+    echo
+    nmcli -f DEVICE,TYPE,STATE,CONNECTION device status | grep -E "^(DEVICE|$BASE_IF|$AP_IF)\b" || true
+    if command -v ufw >/dev/null 2>&1 && systemctl is-active --quiet ufw; then
+        echo
+        echo "If connected devices get no IP or internet, run once: $(basename "$0") setup-ufw"
+    fi
+}
+
+cmd_down() {
+    if nmcli -t -f NAME connection show --active | grep -Fxq "$CON_NAME"; then
+        echo "Stopping hotspot '$CON_NAME'..."
+        nmcli --wait 10 connection down "$CON_NAME" || true
+    fi
+    if ip link show "$AP_IF" >/dev/null 2>&1; then
+        echo "Removing virtual interface $AP_IF..."
+        run_root iw dev "$AP_IF" del
+    else
+        echo "$AP_IF is not present."
+    fi
+}
+
+cmd_toggle() {
+    if nmcli -t -f NAME connection show --active | grep -Fxq "$CON_NAME"; then
+        cmd_down
+    else
+        cmd_up "$@"
+    fi
+}
+
+cmd_kick() {
+    local mac="${1:?Missing MAC address to disconnect}"
+    mac=$(echo "$mac" | tr '[:upper:]' '[:lower:]')
+    if ! ip link show "$AP_IF" >/dev/null 2>&1; then
+        echo "Error: $AP_IF is not up" >&2
+        exit 1
+    fi
+    echo "Disconnecting station $mac from $AP_IF..."
+    run_root bash -c '
+        ap="$1"
+        target="$2"
+        wpa_cli -i "$ap" deauthenticate "$target" 2>/dev/null || true
+        iw dev "$ap" station del "$target" 2>/dev/null || true
+        ip=$(awk -v m="$target" -v dev="$ap" "tolower(\$4) == tolower(m) && \$6 == dev { print \$1; exit }" /proc/net/arp 2>/dev/null || true)
+        if [[ -n "$ip" ]]; then
+            ip neigh del "$ip" dev "$ap" 2>/dev/null || true
+        fi
+    ' _ "$AP_IF" "$mac"
+}
+
+apply_blocklist() {
+    if ! ip link show "$AP_IF" >/dev/null 2>&1; then
+        return 0
+    fi
+    if [[ ! -f "$BLOCKLIST_FILE" ]]; then
+        return 0
+    fi
+    local macs
+    macs=$(python3 -c "
+import json
+try:
+    with open('$BLOCKLIST_FILE', 'r') as f:
+        data = json.load(f)
+    print(' '.join(d.get('mac', '') for d in data if d.get('mac')))
+except Exception:
+    pass
+")
+    if [[ -n "$macs" ]]; then
+        run_root bash -c '
+            ap="$1"
+            shift
+            for m in "$@"; do
+                wpa_cli -i "$ap" deny_acl ADD_MAC "$m" 2>/dev/null || true
+                iptables -I INPUT -i "$ap" -m mac --mac-source "$m" -j DROP 2>/dev/null || true
+                iptables -I FORWARD -i "$ap" -m mac --mac-source "$m" -j DROP 2>/dev/null || true
+            done
+        ' _ "$AP_IF" $macs
+    fi
+}
+
+cmd_blocklist() {
+    if [[ -f "$BLOCKLIST_FILE" ]]; then
+        python3 -c "
+import json
+try:
+    with open('$BLOCKLIST_FILE', 'r') as f:
+        print(json.dumps(json.load(f)))
+except Exception:
+    print('[]')
+" 2>/dev/null || echo "[]"
+    else
+        echo "[]"
+    fi
+}
+
+cmd_block() {
+    local mac="${1:?Missing MAC address to block}"
+    local name="${2:-}"
+    mac=$(echo "$mac" | tr '[:upper:]' '[:lower:]')
+    python3 -c "
+import json, os, datetime
+path = '$BLOCKLIST_FILE'
+mac = '$mac'
+name = '$name'
+data = []
+if os.path.exists(path):
+    try:
+        with open(path, 'r') as f:
+            data = json.load(f)
+    except Exception:
+        data = []
+data = [d for d in data if d.get('mac', '').lower() != mac]
+now_str = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
+data.append({'mac': mac, 'name': name or mac, 'time': now_str})
+os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+with open(path, 'w') as f:
+    json.dump(data, f, indent=2)
+"
+    if ip link show "$AP_IF" >/dev/null 2>&1; then
+        run_root bash -c '
+            ap="$1"
+            target="$2"
+            wpa_cli -i "$ap" deny_acl ADD_MAC "$target" 2>/dev/null || true
+            iptables -I INPUT -i "$ap" -m mac --mac-source "$target" -j DROP 2>/dev/null || true
+            iptables -I FORWARD -i "$ap" -m mac --mac-source "$target" -j DROP 2>/dev/null || true
+            wpa_cli -i "$ap" deauthenticate "$target" 2>/dev/null || true
+            iw dev "$ap" station del "$target" 2>/dev/null || true
+            ip=$(awk -v m="$target" -v dev="$ap" "tolower(\$4) == tolower(m) && \$6 == dev { print \$1; exit }" /proc/net/arp 2>/dev/null || true)
+            if [[ -n "$ip" ]]; then
+                ip neigh del "$ip" dev "$ap" 2>/dev/null || true
+            fi
+        ' _ "$AP_IF" "$mac"
+    fi
+    echo "Blocked station $mac ($name)"
+}
+
+cmd_unblock() {
+    local mac="${1:?Missing MAC address to unblock}"
+    mac=$(echo "$mac" | tr '[:upper:]' '[:lower:]')
+    python3 -c "
+import json, os
+path = '$BLOCKLIST_FILE'
+mac = '$mac'
+if os.path.exists(path):
+    try:
+        with open(path, 'r') as f:
+            data = json.load(f)
+        data = [d for d in data if d.get('mac', '').lower() != mac]
+        with open(path, 'w') as f:
+            json.dump(data, f, indent=2)
+    except Exception:
+        pass
+"
+    run_root bash -c '
+        ap="$1"
+        target="$2"
+        if ip link show "$ap" >/dev/null 2>&1; then
+            wpa_cli -i "$ap" deny_acl DEL_MAC "$target" 2>/dev/null || true
+        fi
+        while iptables -D INPUT -i "$ap" -m mac --mac-source "$target" -j DROP 2>/dev/null; do :; done
+        while iptables -D FORWARD -i "$ap" -m mac --mac-source "$target" -j DROP 2>/dev/null; do :; done
+    ' _ "$AP_IF" "$mac"
+    echo "Unblocked station $mac"
+}
+
+cmd_clients() {
+    if ! ip link show "$AP_IF" >/dev/null 2>&1; then
+        echo "[]"
+        return 0
+    fi
+    python3 -c '
+import subprocess, json, os
+
+def get_clients():
+    ap_if = "'"$AP_IF"'"
+    if not os.path.exists(f"/sys/class/net/{ap_if}"):
+        return []
+
+    clients = {}
+
+    # 1. Hostnames and DHCP leases from journalctl dnsmasq-dhcp
+    hostnames = {}
+    dhcp_leases = {}
+    try:
+        j_out = subprocess.check_output(
+            ["journalctl", "-b", "-t", "dnsmasq-dhcp", "-n", "50", "--no-pager"],
+            text=True, stderr=subprocess.DEVNULL
+        )
+        for line in j_out.splitlines():
+            if f"DHCPACK({ap_if})" in line:
+                parts = line.split()
+                for idx, p in enumerate(parts):
+                    if p.startswith(f"DHCPACK({ap_if})") and idx + 2 < len(parts):
+                        ip = parts[idx + 1]
+                        mac = parts[idx + 2].lower()
+                        name = parts[idx + 3] if idx + 3 < len(parts) else ""
+                        if name:
+                            hostnames[mac] = name
+                            hostnames[ip] = name
+                        dhcp_leases[mac] = {"ip": ip, "name": name}
+    except Exception:
+        pass
+
+    # 2. iw station dump (Wi-Fi layer stats)
+    try:
+        dump = subprocess.check_output(["iw", "dev", ap_if, "station", "dump"], text=True, stderr=subprocess.DEVNULL)
+        curr = None
+        for line in dump.splitlines():
+            line = line.strip()
+            if line.startswith("Station "):
+                parts = line.split()
+                if len(parts) >= 2:
+                    mac = parts[1].lower()
+                    lease = dhcp_leases.get(mac, {})
+                    curr = {
+                        "mac": mac,
+                        "ip": lease.get("ip", ""),
+                        "name": hostnames.get(mac, lease.get("name", "")),
+                        "rxBytes": 0,
+                        "txBytes": 0,
+                        "signal": "",
+                        "inactiveTime": 0
+                    }
+                    clients[mac] = curr
+            elif curr:
+                if line.startswith("rx bytes:"):
+                    try: curr["rxBytes"] = int(line.split(":")[1].strip())
+                    except Exception: pass
+                elif line.startswith("tx bytes:"):
+                    try: curr["txBytes"] = int(line.split(":")[1].strip())
+                    except Exception: pass
+                elif line.startswith("signal:"):
+                    sig_raw = line.split(":")[1].strip()
+                    curr["signal"] = (sig_raw.split()[0] + " dBm") if "[" in sig_raw else sig_raw
+                elif line.startswith("inactive time:"):
+                    try: curr["inactiveTime"] = int(line.split(":")[1].strip().split()[0])
+                    except Exception: pass
+    except Exception:
+        pass
+
+    # 3. ip neigh (native JSON from kernel)
+    try:
+        neigh_out = subprocess.check_output(["ip", "-j", "neigh", "show", "dev", ap_if], text=True, stderr=subprocess.DEVNULL)
+        neigh_data = json.loads(neigh_out)
+        for item in neigh_data:
+            state = item.get("state", [])
+            if "FAILED" in state or "INCOMPLETE" in state:
+                continue
+            mac = item.get("lladdr", "").lower()
+            ip = item.get("dst", "")
+            if not mac:
+                continue
+            lease = dhcp_leases.get(mac, {})
+            if mac not in clients:
+                clients[mac] = {
+                    "mac": mac,
+                    "ip": ip or lease.get("ip", ""),
+                    "name": hostnames.get(mac, hostnames.get(ip, lease.get("name", ""))),
+                    "rxBytes": 0,
+                    "txBytes": 0,
+                    "signal": "",
+                    "inactiveTime": 0
+                }
+            else:
+                if not clients[mac]["ip"] and ip:
+                    clients[mac]["ip"] = ip
+                if not clients[mac]["name"]:
+                    clients[mac]["name"] = hostnames.get(mac, hostnames.get(ip, lease.get("name", "")))
+    except Exception:
+        pass
+
+    # 4. /proc/net/arp
+    try:
+        with open("/proc/net/arp", "r") as f:
+            for line in f.readlines()[1:]:
+                parts = line.split()
+                if len(parts) >= 6 and parts[5] == ap_if:
+                    ip = parts[0]
+                    flags = parts[2]
+                    mac = parts[3].lower()
+                    if flags != "0x0" and mac and mac != "00:00:00:00:00:00":
+                        lease = dhcp_leases.get(mac, {})
+                        if mac not in clients:
+                            clients[mac] = {
+                                "mac": mac,
+                                "ip": ip or lease.get("ip", ""),
+                                "name": hostnames.get(mac, hostnames.get(ip, lease.get("name", ""))),
+                                "rxBytes": 0,
+                                "txBytes": 0,
+                                "signal": "",
+                                "inactiveTime": 0
+                            }
+                        else:
+                            if not clients[mac]["ip"]:
+                                clients[mac]["ip"] = ip or lease.get("ip", "")
+                            if not clients[mac]["name"]:
+                                clients[mac]["name"] = hostnames.get(mac, hostnames.get(ip, lease.get("name", "")))
+    except Exception:
+        pass
+
+    # 5. Interface statistics fallback for total bytes
+    if_rx = 0
+    if_tx = 0
+    try:
+        with open(f"/sys/class/net/{ap_if}/statistics/rx_bytes", "r") as f:
+            if_rx = int(f.read().strip())
+        with open(f"/sys/class/net/{ap_if}/statistics/tx_bytes", "r") as f:
+            if_tx = int(f.read().strip())
+    except Exception:
+        pass
+    if_total = if_rx + if_tx
+
+    def fmt_bytes(b):
+        if b < 1024: return f"{b} B"
+        elif b < 1024 * 1024: return f"{b / 1024:.1f} KB"
+        elif b < 1024 * 1024 * 1024: return f"{b / (1024*1024):.1f} MB"
+        else: return f"{b / (1024*1024*1024):.2f} GB"
+
+    result = []
+    client_list = list(clients.values())
+    for s in client_list:
+        # Fill missing IP or hostname from lease if still unset
+        mac = s["mac"]
+        if mac in dhcp_leases:
+            if not s["ip"]: s["ip"] = dhcp_leases[mac].get("ip", "")
+            if not s["name"]: s["name"] = dhcp_leases[mac].get("name", "")
+        tot = s["rxBytes"] + s["txBytes"]
+        if tot == 0 and if_total > 0:
+            tot = if_total // max(1, len(client_list))
+        s["totalBytes"] = tot
+        s["dataFormatted"] = fmt_bytes(tot)
+        result.append(s)
+
+    return result
+
+print(json.dumps(get_clients()))
+'
+}
+
+cmd_status() {
+    nmcli -f DEVICE,TYPE,STATE,CONNECTION device status | grep -E "^(DEVICE|$BASE_IF|$AP_IF)\b" || true
+    echo
+    iw dev
+}
+
+action="${1:-status}"
+shift || true
+
+case "$action" in
+    up) cmd_up "$@" ;;
+    down) cmd_down ;;
+    toggle) cmd_toggle "$@" ;;
+    kick) cmd_kick "$@" ;;
+    block) cmd_block "$@" ;;
+    unblock) cmd_unblock "$@" ;;
+    blocklist) cmd_blocklist ;;
+    clients) cmd_clients ;;
+    status) cmd_status ;;
+    setup-ufw) cmd_setup_ufw ;;
+    -h|--help|help) usage ;;
+    *)
+        echo "Unknown command: $action" >&2
+        usage
+        exit 1
+        ;;
+esac
