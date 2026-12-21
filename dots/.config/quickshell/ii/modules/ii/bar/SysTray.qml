@@ -30,11 +30,13 @@ Item {
 
     function setExtraWindowAndGrabFocus(window) {
         if (root.activeMenu && root.activeMenu !== window) {
-            if (typeof root.activeMenu.close === "function")
-                root.activeMenu.close();
-            root.activeMenu = null;
+            const prev = root.activeMenu;
+            root.activeMenu = window;
+            if (typeof prev.close === "function")
+                prev.close();
+        } else {
+            root.activeMenu = window;
         }
-        root.activeMenu = window;
         root.grabFocus();
     }
 
@@ -69,12 +71,14 @@ Item {
     HyprlandFocusGrab {
         id: focusGrab
         active: false
-        windows: [trayOverflowLayout.QsWindow?.window, root.activeMenu]
+        windows: [root.QsWindow?.window, trayOverflowLayout.QsWindow?.window, root.activeMenu].filter(w => !!w)
         onCleared: {
             root.trayOverflowOpen = false;
             if (root.activeMenu) {
-                root.activeMenu.close();
+                const prev = root.activeMenu;
                 root.activeMenu = null;
+                if (typeof prev.close === "function")
+                    prev.close();
             }
         }
     }
@@ -135,7 +139,10 @@ Item {
                             item: modelData
                             Layout.fillHeight: !root.vertical
                             Layout.fillWidth: root.vertical
-                            onMenuClosed: root.releaseFocus();
+                            onMenuClosed: {
+                                if (TrayService.openMenuCount === 0)
+                                    root.releaseFocus();
+                            }
                             onMenuOpened: (qsWindow) => root.setExtraWindowAndGrabFocus(qsWindow);
                         }
                     }
@@ -153,7 +160,10 @@ Item {
                 item: modelData
                 Layout.fillHeight: !root.vertical
                 Layout.fillWidth: root.vertical
-                onMenuClosed: root.releaseFocus();
+                onMenuClosed: {
+                    if (TrayService.openMenuCount === 0)
+                        root.releaseFocus();
+                }
                 onMenuOpened: (qsWindow) => {
                     root.setExtraWindowAndGrabFocus(qsWindow);
                 }

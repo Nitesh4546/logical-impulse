@@ -63,7 +63,47 @@ Scope {
                         if (GlobalStates.superDown) showBarTimer.restart();
                         else {
                             showBarTimer.stop();
-                            if (barRoot.superShow && hoverRegion.containsMouse) {
+                            if (barRoot.superShow) {
+                                if (hoverRegion.containsMouse) {
+                                    barRoot.keepOpenOnHover = true;
+                                    barRoot.superShow = false;
+                                } else {
+                                    // Mouse may already be resting inside the bar without firing a hover event
+                                    checkCursorInBarProc.running = false;
+                                    checkCursorInBarProc.running = true;
+                                }
+                            } else {
+                                barRoot.superShow = false;
+                            }
+                        }
+                    }
+                }
+                Process {
+                    id: checkCursorInBarProc
+                    command: ["hyprctl", "cursorpos", "-j"]
+                    stdout: StdioCollector {
+                        id: cursorPosOut
+                        onStreamFinished: {
+                            let inside = false;
+                            try {
+                                const pos = JSON.parse(cursorPosOut.text);
+                                const cx = Number(pos.x);
+                                const cy = Number(pos.y);
+                                const sx = Number(barRoot.screen?.x ?? 0);
+                                const sy = Number(barRoot.screen?.y ?? 0);
+                                const sw = Number(barRoot.screen?.width ?? 0);
+                                const sh = Number(barRoot.screen?.height ?? 0);
+                                const barH = Number(barContent.height);
+                                const margin = Number(Config.options.bar.screenMargin ?? 0);
+                                const inX = (cx >= sx && cx <= sx + sw);
+                                const inY = Config.options.bar.bottom
+                                    ? (cy >= sy + sh - margin - barH && cy <= sy + sh)
+                                    : (cy >= sy && cy <= sy + margin + barH);
+                                inside = inX && inY;
+                            } catch (e) {
+                                inside = false;
+                            }
+                            if (inside) {
                                 barRoot.keepOpenOnHover = true;
                             }
                             barRoot.superShow = false;
@@ -92,7 +132,23 @@ Scope {
                             if (!monName || monName === barRoot.screen?.name) {
                                 barRoot.specialWorkspaceOpen = wsName.length > 0;
                             }
+                        } else if (event.name === "configreloaded") {
+                            specialGapSyncTimer.restart();
                         }
+                    }
+                }
+
+                Timer {
+                    id: specialGapSyncTimer
+                    interval: 120
+                    repeat: false
+                    onTriggered: barRoot.syncSpecialWorkspaceGap()
+                }
+
+                Connections {
+                    target: GameMode
+                    function onActiveChanged() {
+                        specialGapSyncTimer.restart();
                     }
                 }
                 exclusionMode: ExclusionMode.Ignore
