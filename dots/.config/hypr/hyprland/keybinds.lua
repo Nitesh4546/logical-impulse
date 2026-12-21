@@ -280,6 +280,13 @@ hl.bind("SUPER + SHIFT + O", function()
     end
 end, { description = "Window: Reset rotation" })
 
+-- Window lock (hypr-appguard)
+hl.bind("SUPER + U", function()
+    if hl.plugin and hl.plugin.applock then
+        hl.plugin.applock.lock()
+    end
+end, { description = "Privacy: Lock active window" })
+
 
 --##! Workspace
 --# Switching

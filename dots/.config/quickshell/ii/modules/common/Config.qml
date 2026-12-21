@@ -625,6 +625,16 @@ Singleton {
                 property bool privacyMode: false
             }
 
+            property JsonObject appLock: JsonObject {
+                property bool autoLockEnabled: false
+                property int inactivityTimeout: 10
+                property string autoLockClasses: ""
+                property string lockText: "Locked — Click to unlock"
+                property bool syncThemeColor: true
+                property string lockColor: "#201f21"
+                property bool debug: false
+            }
+
             property JsonObject regionSelector: JsonObject {
                 property JsonObject targetRegions: JsonObject {
                     property bool windows: true

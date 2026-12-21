@@ -31,6 +31,7 @@ ShellRoot {
         Wallpapers.load()
         Updates.load()
         HotspotService.load()
+        AppLockService.refreshStatus()
         PolkitService.ensureAgent()
         UsageTracker.isTracker = true
         UsageTracker.load()

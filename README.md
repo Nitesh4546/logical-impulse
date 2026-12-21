@@ -50,11 +50,9 @@ Built on [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) with a pi
 A full **1080p 60 fps** tour with animations enabled — showcasing the desktop widgets &amp; live audio visualizer, the **Dynamic Island** Performance gauges, the **Cheatsheet** Commands viewer, and the frosted **Session** menu, captured cleanly on an empty workspace with no personal information.
 
 <div align="center">
-  <video src="docs/assets/showcase.mp4" autoplay controls muted loop playsinline width="100%" poster="docs/assets/desktop.png">
-    <img src="docs/assets/showcase.gif" alt="logical-impulse 720p live shell demo showing widgets, audio visualizer, Dynamic Island, Cheatsheet, and Session menu" width="100%" />
-  </video>
+  <img src="docs/assets/showcase.gif" alt="logical-impulse 720p live shell demo showing widgets, audio visualizer, Dynamic Island, Cheatsheet, and Session menu" width="100%" />
   <br />
-  <sub>Want full 1080p 60 fps with sound? Unmute in the player controls or <a href="docs/assets/showcase.mp4">watch / download <code>showcase.mp4</code> (1920×1080, 60 fps H.264 + stereo AAC, 2.8 MB)</a>.</sub>
+  <sub>Want full 1080p 60 fps with sound? <a href="docs/assets/showcase.mp4">Watch / download <code>showcase.mp4</code> (1920×1080, 60 fps H.264 + stereo AAC, 2.8 MB)</a>.</sub>
 </div>
 
 ### Screenshots
@@ -359,6 +357,10 @@ All personal Hyprland overrides belong in `~/.config/hypr/custom/` so the base r
 ## 🙏 Credits
 
 - Upstream base: [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland)
+- Inspiration & features adapted from:
+  - [duxlabs-dev/dux-shell](https://github.com/duxlabs-dev/dux-shell)
+  - [XephyLon/immaterial-impulse](https://github.com/XephyLon/immaterial-impulse)
+  - [pctrade/end4-pC](https://github.com/pctrade/end4-pC)
 - Compositor: [Hyprland](https://hyprland.org/)
 - Shell framework: [Quickshell](https://quickshell.outfoxxed.me/)
 - Theming: [Matugen](https://github.com/InioX/matugen)

@@ -7,4 +7,4 @@ Target = hyprland
 [Action]
 Description = Rebuilding hypr-window-rotate for updated Hyprland...
 When = PostTransaction
-Exec = /usr/bin/sudo -u nitesh /home/nitesh/.config/hypr/custom/scripts/rebuild-window-rotate.sh
+Exec = /usr/bin/sudo -u __USER__ __HOME__/.config/hypr/custom/scripts/rebuild-window-rotate.sh

@@ -3,6 +3,11 @@ if is_file_exists(HOME .. "/.config/hypr/custom/plugins/hypr-window-rotate.so") 
     hl.plugin.load(HOME .. "/.config/hypr/custom/plugins/hypr-window-rotate.so")
 end
 
+-- Load hypr-appguard window lock plugin
+if is_file_exists(HOME .. "/.local/lib/hypr-appguard/hypr-appguard.so") then
+    hl.exec_cmd("hyprctl plugin load " .. HOME .. "/.local/lib/hypr-appguard/hypr-appguard.so >/dev/null 2>&1")
+end
+
 
 -- put former exec-once commands inside the func and former exec commands outside
 hl.on("hyprland.start", function ()

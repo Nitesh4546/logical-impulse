@@ -11,6 +11,17 @@ ContentPage {
     id: advancedConfigRoot
     forceWidth: true
     property bool showResetGoogleSyncDialog: false
+    property bool showAppLockDialog: false
+    property string appLockDialogAction: "set" // "set" | "remove"
+    property string appLockDialogStep: "set"   // "sudo" | "set"
+    property string appLockDialogError: ""
+
+    function openAppLockPasswordDialog(action) {
+        advancedConfigRoot.appLockDialogAction = action;
+        advancedConfigRoot.appLockDialogError = "";
+        advancedConfigRoot.appLockDialogStep = AppLockService.passwordConfigured ? "sudo" : "set";
+        advancedConfigRoot.showAppLockDialog = true;
+    }
 
     function linkifyErrorText(raw) {
         if (!raw) return "";
@@ -151,12 +162,258 @@ ContentPage {
             }
         }
 
-        StyledText {
-            Layout.fillWidth: true
-            Layout.leftMargin: 12
-            color: Appearance.colors.colSubtext
-            font.pixelSize: Appearance.font.pixelSize.smaller
-            text: Translation.tr("Overview shows only app icons. Press Super+, to open the full Overview.")
+        ContentSubsection {
+            title: Translation.tr("Window lock (AppGuard)")
+
+            ConfigRow {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Rectangle {
+                    radius: 999
+                    color: AppLockService.pluginLoaded
+                        ? Appearance.colors.colPrimaryContainer
+                        : Appearance.colors.colLayer2
+                    implicitHeight: 28
+                    implicitWidth: pluginStatusRow.implicitWidth + 20
+
+                    RowLayout {
+                        id: pluginStatusRow
+                        anchors.centerIn: parent
+                        spacing: 6
+
+                        Rectangle {
+                            width: 8
+                            height: 8
+                            radius: 4
+                            color: AppLockService.pluginLoaded
+                                ? Appearance.colors.colPrimary
+                                : Appearance.colors.colSubtext
+                        }
+
+                        StyledText {
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            color: AppLockService.pluginLoaded
+                                ? Appearance.colors.colOnPrimaryContainer
+                                : Appearance.colors.colSubtext
+                            text: AppLockService.pluginLoaded
+                                ? Translation.tr("Active")
+                                : Translation.tr("Not loaded")
+                        }
+                    }
+                }
+
+                Rectangle {
+                    radius: 999
+                    color: AppLockService.passwordConfigured
+                        ? Appearance.colors.colLayer2
+                        : Appearance.colors.colErrorContainer
+                    implicitHeight: 28
+                    implicitWidth: pwStatusRow.implicitWidth + 20
+
+                    RowLayout {
+                        id: pwStatusRow
+                        anchors.centerIn: parent
+                        spacing: 6
+
+                        MaterialSymbol {
+                            text: AppLockService.passwordConfigured ? "lock" : "lock_open"
+                            iconSize: 15
+                            color: AppLockService.passwordConfigured
+                                ? Appearance.colors.colOnLayer2
+                                : Appearance.colors.colOnErrorContainer
+                        }
+
+                        StyledText {
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            color: AppLockService.passwordConfigured
+                                ? Appearance.colors.colOnLayer2
+                                : Appearance.colors.colOnErrorContainer
+                            text: AppLockService.passwordConfigured
+                                ? Translation.tr("Password set")
+                                : Translation.tr("No password")
+                        }
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                RippleButtonWithIcon {
+                    visible: !AppLockService.pluginLoaded
+                    materialIcon: "extension"
+                    mainText: Translation.tr("Load plugin")
+                    colBackground: Appearance.colors.colPrimaryContainer
+                    colBackgroundHover: Appearance.colors.colPrimaryContainerHover
+                    onClicked: AppLockService.loadPlugin()
+                }
+
+                RippleButtonWithIcon {
+                    materialIcon: AppLockService.passwordConfigured ? "password" : "lock"
+                    mainText: AppLockService.passwordConfigured
+                        ? Translation.tr("Change password")
+                        : Translation.tr("Set password")
+                    colBackground: AppLockService.passwordConfigured
+                        ? Appearance.colors.colLayer2
+                        : Appearance.colors.colPrimaryContainer
+                    colBackgroundHover: AppLockService.passwordConfigured
+                        ? Appearance.colors.colLayer2Hover
+                        : Appearance.colors.colPrimaryContainerHover
+                    onClicked: advancedConfigRoot.openAppLockPasswordDialog("set")
+                }
+
+                RippleButtonWithIcon {
+                    visible: AppLockService.passwordConfigured
+                    materialIcon: "delete"
+                    mainText: Translation.tr("Remove")
+                    colBackground: Appearance.colors.colLayer2
+                    colBackgroundHover: Appearance.colors.colErrorContainer
+                    onClicked: advancedConfigRoot.openAppLockPasswordDialog("remove")
+                }
+            }
+
+            StyledText {
+                Layout.fillWidth: true
+                Layout.leftMargin: 4
+                wrapMode: Text.WordWrap
+                color: Appearance.colors.colSubtext
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                text: AppLockService.passwordConfigured
+                    ? Translation.tr("Press Super+U to lock the active window. Click a locked window to unlock. Changing or removing the password requires sudo authentication.")
+                    : Translation.tr("Press Super+U to lock the active window. Set a password first so locked windows can be unlocked.")
+            }
+
+            StyledText {
+                visible: AppLockService.lastMessage.length > 0 || AppLockService.lastError.length > 0
+                Layout.fillWidth: true
+                Layout.leftMargin: 4
+                wrapMode: Text.WordWrap
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                color: AppLockService.lastError.length > 0
+                    ? Appearance.colors.colError
+                    : Appearance.colors.colPrimary
+                text: AppLockService.lastError.length > 0
+                    ? AppLockService.lastError
+                    : AppLockService.lastMessage
+            }
+
+            ConfigSwitch {
+                buttonIcon: "timer"
+                text: Translation.tr("Time out a window (auto-lock on inactivity)")
+                checked: Config.options.appLock.autoLockEnabled
+                onCheckedChanged: {
+                    Config.options.appLock.autoLockEnabled = checked;
+                }
+                StyledToolTip {
+                    text: Translation.tr("Automatically re-lock unlocked auto-lock windows after a period of inactivity.")
+                }
+            }
+
+            ConfigSpinBox {
+                visible: Config.options.appLock.autoLockEnabled
+                icon: "schedule"
+                text: Translation.tr("Inactivity timeout (minutes)")
+                value: Config.options.appLock.inactivityTimeout
+                from: 1
+                to: 1440
+                stepSize: 1
+                onValueChanged: {
+                    Config.options.appLock.inactivityTimeout = value;
+                }
+            }
+
+            ConfigRow {
+                Layout.fillWidth: true
+
+                MaterialTextField {
+                    id: appLockClassesField
+                    Layout.fillWidth: true
+                    text: Config.options.appLock.autoLockClasses
+                    placeholderText: Translation.tr("Auto-lock classes (e.g. firefox,discord,kitty)")
+                    onAccepted: {
+                        Config.options.appLock.autoLockClasses = text.trim();
+                    }
+                }
+
+                RippleButtonWithIcon {
+                    materialIcon: "check"
+                    mainText: Translation.tr("Apply")
+                    onClicked: {
+                        Config.options.appLock.autoLockClasses = appLockClassesField.text.trim();
+                    }
+                }
+            }
+
+            ConfigRow {
+                Layout.fillWidth: true
+
+                MaterialTextField {
+                    id: appLockTextField
+                    Layout.fillWidth: true
+                    text: Config.options.appLock.lockText
+                    placeholderText: Translation.tr("Lock screen message")
+                    onAccepted: {
+                        Config.options.appLock.lockText = text;
+                    }
+                }
+
+                RippleButtonWithIcon {
+                    materialIcon: "check"
+                    mainText: Translation.tr("Apply")
+                    onClicked: {
+                        Config.options.appLock.lockText = appLockTextField.text;
+                    }
+                }
+            }
+
+            ConfigSwitch {
+                buttonIcon: "palette"
+                text: Translation.tr("Match Quickshell theme color")
+                checked: Config.options.appLock.syncThemeColor
+                onCheckedChanged: {
+                    Config.options.appLock.syncThemeColor = checked;
+                }
+            }
+
+            ConfigRow {
+                visible: !Config.options.appLock.syncThemeColor
+                Layout.fillWidth: true
+
+                Rectangle {
+                    width: 28
+                    height: 28
+                    radius: 8
+                    color: Config.options.appLock.lockColor || "#201f21"
+                    border.width: 1
+                    border.color: Appearance.colors.colLayer0Border
+                }
+
+                MaterialTextField {
+                    id: appLockColorField
+                    Layout.fillWidth: true
+                    text: Config.options.appLock.lockColor
+                    placeholderText: "#201f21"
+                    onAccepted: {
+                        Config.options.appLock.lockColor = text.trim();
+                    }
+                }
+
+                RippleButtonWithIcon {
+                    materialIcon: "check"
+                    mainText: Translation.tr("Apply")
+                    onClicked: {
+                        Config.options.appLock.lockColor = appLockColorField.text.trim();
+                    }
+                }
+            }
+
+            ConfigSwitch {
+                buttonIcon: "bug_report"
+                text: Translation.tr("Enable debug logging")
+                checked: Config.options.appLock.debug
+                onCheckedChanged: {
+                    Config.options.appLock.debug = checked;
+                }
+            }
         }
     }
 
@@ -548,6 +805,149 @@ ContentPage {
                         onClicked: {
                             advancedConfigRoot.showResetGoogleSyncDialog = false;
                             GoogleSync.reset();
+                        }
+                    }
+                }
+            }
+        }
+
+        Loader {
+            id: appLockDialogLoader
+            active: advancedConfigRoot.showAppLockDialog
+            sourceComponent: WindowDialog {
+                id: appLockDialog
+                parent: Overlay.overlay
+                anchors.fill: parent
+                backgroundWidth: 420
+                show: true
+                onDismiss: {
+                    advancedConfigRoot.showAppLockDialog = false;
+                    advancedConfigRoot.appLockDialogError = "";
+                }
+
+                WindowDialogTitle {
+                    text: advancedConfigRoot.appLockDialogStep === "sudo"
+                        ? Translation.tr("Sudo authentication required")
+                        : (AppLockService.passwordConfigured
+                            ? Translation.tr("Change AppGuard password")
+                            : Translation.tr("Set AppGuard password"))
+                }
+
+                WindowDialogParagraph {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: advancedConfigRoot.appLockDialogStep === "sudo"
+                        ? (advancedConfigRoot.appLockDialogAction === "remove"
+                            ? Translation.tr("Enter your sudo password to remove the AppGuard window lock password.")
+                            : Translation.tr("Enter your sudo password to change the AppGuard window lock password."))
+                        : Translation.tr("This password will be stored as an Argon2id hash in ~/.config/hypr/applock.conf.")
+                }
+
+                ColumnLayout {
+                    visible: advancedConfigRoot.appLockDialogStep === "sudo"
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    MaterialTextField {
+                        id: sudoPassField
+                        Layout.fillWidth: true
+                        echoMode: TextInput.Password
+                        placeholderText: Translation.tr("Sudo password")
+                        onAccepted: sudoVerifyBtn.clicked()
+                    }
+                }
+
+                ColumnLayout {
+                    visible: advancedConfigRoot.appLockDialogStep === "set"
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    MaterialTextField {
+                        id: newAppLockPassField
+                        Layout.fillWidth: true
+                        echoMode: TextInput.Password
+                        placeholderText: Translation.tr("New password")
+                    }
+
+                    MaterialTextField {
+                        id: confirmAppLockPassField
+                        Layout.fillWidth: true
+                        echoMode: TextInput.Password
+                        placeholderText: Translation.tr("Confirm password")
+                        onAccepted: savePassBtn.clicked()
+                    }
+                }
+
+                StyledText {
+                    visible: advancedConfigRoot.appLockDialogError.length > 0
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: Appearance.colors.colError
+                    text: advancedConfigRoot.appLockDialogError
+                }
+
+                WindowDialogButtonRow {
+                    DialogButton {
+                        buttonText: Translation.tr("Cancel")
+                        onClicked: {
+                            advancedConfigRoot.showAppLockDialog = false;
+                            advancedConfigRoot.appLockDialogError = "";
+                        }
+                    }
+
+                    DialogButton {
+                        id: sudoVerifyBtn
+                        visible: advancedConfigRoot.appLockDialogStep === "sudo"
+                        enabled: !AppLockService.busy && sudoPassField.text.length > 0
+                        buttonText: AppLockService.busy ? Translation.tr("Verifying...") : Translation.tr("Continue")
+                        onClicked: {
+                            advancedConfigRoot.appLockDialogError = "";
+                            const pw = sudoPassField.text;
+                            sudoPassField.text = "";
+                            AppLockService.verifySudo(pw, function(ok) {
+                                if (!ok) {
+                                    advancedConfigRoot.appLockDialogError = Translation.tr("Incorrect sudo password.");
+                                    return;
+                                }
+                                if (advancedConfigRoot.appLockDialogAction === "remove") {
+                                    AppLockService.removePassword(function(removed) {
+                                        if (removed) {
+                                            advancedConfigRoot.showAppLockDialog = false;
+                                        } else {
+                                            advancedConfigRoot.appLockDialogError = AppLockService.lastError;
+                                        }
+                                    });
+                                } else {
+                                    advancedConfigRoot.appLockDialogStep = "set";
+                                    advancedConfigRoot.appLockDialogError = "";
+                                }
+                            });
+                        }
+                    }
+
+                    DialogButton {
+                        id: savePassBtn
+                        visible: advancedConfigRoot.appLockDialogStep === "set"
+                        enabled: !AppLockService.busy && newAppLockPassField.text.length > 0
+                        buttonText: AppLockService.busy ? Translation.tr("Saving...") : Translation.tr("Save")
+                        onClicked: {
+                            const p1 = newAppLockPassField.text;
+                            const p2 = confirmAppLockPassField.text;
+                            if (p1 !== p2) {
+                                advancedConfigRoot.appLockDialogError = Translation.tr("Passwords do not match.");
+                                return;
+                            }
+                            advancedConfigRoot.appLockDialogError = "";
+                            AppLockService.setPassword(p1, function(ok, err) {
+                                newAppLockPassField.text = "";
+                                confirmAppLockPassField.text = "";
+                                if (ok) {
+                                    advancedConfigRoot.showAppLockDialog = false;
+                                } else {
+                                    advancedConfigRoot.appLockDialogError = err || Translation.tr("Failed to save password.");
+                                }
+                            });
                         }
                     }
                 }
