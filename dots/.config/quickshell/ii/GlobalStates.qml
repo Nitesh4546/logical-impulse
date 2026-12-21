@@ -33,6 +33,7 @@ Singleton {
     property bool superReleaseMightTrigger: true
     property bool wallpaperSelectorOpen: false
     property bool learningPathsOpen: false
+    property bool layoutPickerOpen: false
     property bool workspaceShowNumbers: false
     property bool islandOpen: false
     property string currentIslandTab: ""

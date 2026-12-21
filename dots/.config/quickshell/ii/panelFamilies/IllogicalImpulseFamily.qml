@@ -26,6 +26,7 @@ import qs.modules.ii.wallpaperSelector
 import qs.modules.ii.bar.island
 import qs.modules.ii.rotationReset
 import qs.modules.ii.learningPaths
+import qs.modules.ii.layoutPicker
 
 Scope {
     PanelLoader { extraCondition: !Config.options.bar.vertical; component: Bar {} }
@@ -51,4 +52,5 @@ Scope {
     PanelLoader { component: WallpaperSelector {} }
     PanelLoader { component: RotationReset {} }
     PanelLoader { component: LearningPaths {} }
+    PanelLoader { component: LayoutPicker {} }
 }

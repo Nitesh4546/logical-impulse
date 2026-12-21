@@ -287,6 +287,17 @@ hl.bind("SUPER + U", function()
     end
 end, { description = "Privacy: Lock active window" })
 
+-- Workspace layout picker
+hl.bind("F10", hl.dsp.global("quickshell:layoutPickerToggle"), { description = "Workspace: Choose layout" })
+
+-- Window cycling (works in Monocle, Dwindle, Master, Scrolling; shown in Cheatsheet when Monocle is active)
+hl.bind("ALT + Tab", hl.dsp.window.cycle_next())
+hl.bind("ALT + SHIFT + Tab", hl.dsp.window.cycle_next({ prev = true }))
+
+-- Scrolling layout column resize (shown in Cheatsheet when Scrolling is active)
+hl.bind("CTRL + SUPER + Semicolon", hl.dsp.layout("colresize -0.1"), { repeating = true })
+hl.bind("CTRL + SUPER + Apostrophe", hl.dsp.layout("colresize +0.1"), { repeating = true })
+
 
 --##! Workspace
 --# Switching
