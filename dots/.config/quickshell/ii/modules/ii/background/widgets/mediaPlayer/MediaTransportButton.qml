@@ -319,41 +319,41 @@ Item {
                 height: width
                 Behavior on width { SpanTravel {} }
                 visible: width > 1
-                property bool artLoaded: false
+                readonly property bool artLoaded: artImage.status === Image.Ready
 
                 Rectangle {
                     anchors.fill: parent
                     radius: width / 2
                     color: Appearance.colors.colOnPrimary
                 }
-                Canvas {
-                    id: artCanvas
+
+                Rectangle {
+                    id: artMask
                     anchors.fill: parent
-                    onWidthChanged: requestPaint()
-                    onHeightChanged: requestPaint()
-                    property string artSource: root.artUrl
-                    onArtSourceChanged: {
-                        artClip.artLoaded = false;
-                        if (artSource !== "") loadImage(artSource);
-                        requestPaint();
-                    }
-                    Component.onCompleted: if (artSource !== "") loadImage(artSource)
-                    onImageLoaded: {
-                        artClip.artLoaded = artSource !== "" && isImageLoaded(artSource);
-                        requestPaint();
-                    }
-                    onPaint: {
-                        const ctx = getContext("2d");
-                        ctx.clearRect(0, 0, width, height);
-                        if (!artClip.artLoaded) return;
-                        ctx.save();
-                        ctx.beginPath();
-                        ctx.arc(width / 2, height / 2, Math.min(width, height) / 2, 0, Math.PI * 2);
-                        ctx.clip();
-                        ctx.drawImage(artCanvas.artSource, 0, 0, width, height);
-                        ctx.restore();
+                    radius: width / 2
+                    color: "black"
+                    visible: false
+                    layer.enabled: true
+                }
+
+                Image {
+                    id: artImage
+                    anchors.fill: parent
+                    source: root.artUrl
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    cache: true
+                    smooth: true
+                    mipmap: true
+                    sourceSize.width: Math.max(64, Math.ceil(width * 2))
+                    sourceSize.height: Math.max(64, Math.ceil(height * 2))
+                    visible: artClip.artLoaded
+                    layer.enabled: artClip.artLoaded
+                    layer.effect: OpacityMask {
+                        maskSource: artMask
                     }
                 }
+
                 Rectangle {
                     anchors.fill: parent
                     radius: width / 2

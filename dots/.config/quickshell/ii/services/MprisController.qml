@@ -19,7 +19,7 @@ Singleton {
 	id: root;
 	property list<MprisPlayer> players: Mpris.players.values.filter(player => isRealPlayer(player));
 	property MprisPlayer trackedPlayer: null;
-	property MprisPlayer activePlayer: trackedPlayer ?? Mpris.players.values[0] ?? null;
+	property MprisPlayer activePlayer: trackedPlayer ?? root.players[0] ?? Mpris.players.values[0] ?? null;
 	signal trackChanged(reverse: bool);
 
 	property bool __reverse: false;
@@ -51,6 +51,7 @@ Singleton {
 			target: modelData;
 
 			Component.onCompleted: {
+				if (!root.isRealPlayer(modelData)) return;
 				if (root.trackedPlayer == null || modelData.isPlaying) {
 					root.trackedPlayer = modelData;
 				}
@@ -59,20 +60,26 @@ Singleton {
 			Component.onDestruction: {
 				if (root.trackedPlayer == null || !root.trackedPlayer.isPlaying) {
 					for (const player of Mpris.players.values) {
-						if (player.playbackState.isPlaying) {
+						if (!root.isRealPlayer(player)) continue;
+						if (player.isPlaying || player.playbackState === MprisPlaybackState.Playing) {
 							root.trackedPlayer = player;
 							break;
 						}
 					}
 
-					if (trackedPlayer == null && Mpris.players.values.length != 0) {
-						trackedPlayer = Mpris.players.values[0];
+					if (root.trackedPlayer == null && root.players.length > 0) {
+						root.trackedPlayer = root.players[0];
+					} else if (root.trackedPlayer == null && Mpris.players.values.length != 0) {
+						root.trackedPlayer = Mpris.players.values[0];
 					}
 				}
 			}
 
 			function onPlaybackStateChanged() {
-				if (root.trackedPlayer !== modelData) root.trackedPlayer = modelData;
+				if (!root.isRealPlayer(modelData)) return;
+				if (root.trackedPlayer !== modelData && (modelData.isPlaying || modelData.playbackState === MprisPlaybackState.Playing)) {
+					root.trackedPlayer = modelData;
+				}
 			}
 		}
 	}
@@ -140,9 +147,17 @@ Singleton {
 		}
 	}
 
-	property bool canTogglePlaying: this.activePlayer?.canTogglePlaying ?? false;
+	property bool canTogglePlaying: Boolean(this.activePlayer && (this.activePlayer.canTogglePlaying || this.activePlayer.canPause || this.activePlayer.canPlay));
 	function togglePlaying() {
-		if (this.canTogglePlaying) this.activePlayer.togglePlaying();
+		const p = this.activePlayer;
+		if (!p) return;
+		if (p.canTogglePlaying) {
+			p.togglePlaying();
+		} else if (this.isPlaying && p.canPause) {
+			p.pause();
+		} else if (!this.isPlaying && p.canPlay) {
+			p.play();
+		}
 	}
 
 	property bool canGoPrevious: this.activePlayer?.canGoPrevious ?? false;
