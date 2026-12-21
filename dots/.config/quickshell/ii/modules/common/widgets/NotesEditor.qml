@@ -51,7 +51,7 @@ Item {
         if (contextMenuCard) contextMenuCard.visible = false;
     }
 
-    function requestPendingFocus(blockKey, blockIndex, caretPos) {
+    function requestPendingFocus(blockKey, blockIndex, caretPos, preserveX, fromBelow) {
         root.clearRangeSelection();
         if (blockIndex < 0 || blockIndex >= blockListModel.count) {
             root.activeIndex = -1;
@@ -71,10 +71,27 @@ Item {
             persistentEditor.deselect();
             persistentEditor.forceActiveFocus();
         }
-        blockListView.positionViewAtIndex(blockIndex, ListView.Contain);
         var del = blockListView.itemAtIndex(blockIndex);
+        if (!del) {
+            blockListView.positionViewAtIndex(blockIndex, ListView.Contain);
+            del = blockListView.itemAtIndex(blockIndex);
+        }
         if (del && del.syncEditor) {
             del.syncEditor();
+        }
+        if (preserveX !== undefined && preserveX >= 0 && persistentEditor) {
+            Qt.callLater(function() {
+                if (root.activeIndex !== blockIndex || !persistentEditor) return;
+                var d = blockListView.itemAtIndex(blockIndex);
+                if (d && d.syncEditor) d.syncEditor();
+                var targetY = fromBelow ? Math.max(1, persistentEditor.contentHeight - 2) : 1;
+                var newPos = persistentEditor.positionAt(Math.max(0, preserveX), targetY);
+                if (newPos >= 0) {
+                    newPos = Math.min(persistentEditor.text.length, newPos);
+                    persistentEditor.cursorPosition = newPos;
+                    root.activeCaret = newPos;
+                }
+            });
         }
     }
 
@@ -92,7 +109,7 @@ Item {
         return persistentEditor;
     }
 
-    function setActiveBlock(blockIndex, charPos) {
+    function setActiveBlock(blockIndex, charPos, preserveX, fromBelow) {
         if (blockIndex < 0 || blockIndex >= blockListModel.count) {
             saveAndBlur();
             return;
@@ -112,7 +129,7 @@ Item {
                 blockListModel.setProperty(root.activeIndex, "dirty", true);
             }
         }
-        requestPendingFocus(null, blockIndex, charPos !== undefined ? charPos : 0);
+        requestPendingFocus(null, blockIndex, charPos !== undefined ? charPos : 0, preserveX, fromBelow);
     }
 
     function copySelection() {
@@ -389,18 +406,28 @@ Item {
                 return true;
             }
             if (event.key === Qt.Key_Up) {
-                if (persistentEditor.cursorPosition === 0 || root.activeIndex > 0) {
+                var upRect = persistentEditor.cursorRectangle;
+                var onFirstVisualLine = (upRect.y < Math.max(2, upRect.height * 0.5));
+                if (onFirstVisualLine) {
                     event.accepted = true;
-                    root.navigateBlock(root.activeIndex - 1, persistentEditor.cursorPosition);
+                    if (root.activeIndex > 0) {
+                        root.navigateBlock(root.activeIndex - 1, -1, upRect.x, true);
+                    }
                     return true;
                 }
+                return false;
             }
             if (event.key === Qt.Key_Down) {
-                if (persistentEditor.cursorPosition === persistentEditor.text.length || root.activeIndex < blockListModel.count - 1) {
+                var dnRect = persistentEditor.cursorRectangle;
+                var onLastVisualLine = (dnRect.y + dnRect.height >= persistentEditor.contentHeight - Math.max(2, dnRect.height * 0.5));
+                if (onLastVisualLine) {
                     event.accepted = true;
-                    root.navigateBlock(root.activeIndex + 1, persistentEditor.cursorPosition);
+                    if (root.activeIndex < blockListModel.count - 1) {
+                        root.navigateBlock(root.activeIndex + 1, 0, dnRect.x, false);
+                    }
                     return true;
                 }
+                return false;
             }
             if (event.key === Qt.Key_Escape) {
                 event.accepted = true;
@@ -1009,8 +1036,9 @@ Item {
                         }
 
                         onPressed: (mouse) => {
-                            var clickY = mouse.y + blockListView.contentY;
-                            var idx = blockListView.indexAt(mouse.x, clickY);
+                            var ptInContent = listMouseArea.mapToItem(blockListView.contentItem, mouse.x, mouse.y);
+                            var clickY = ptInContent.y;
+                            var idx = blockListView.indexAt(ptInContent.x, clickY);
 
                             if (mouse.button === Qt.RightButton) {
                                 if (idx >= 0) {
@@ -1114,33 +1142,58 @@ Item {
                             }
                             dragStartedInDecor = isDecor;
 
-                            // Activate block if not already active
+                            // Activate block if not already active — compute char position from the
+                            // already-laid-out inactive view (or contentWrap) BEFORE focus/sync changes layout
                             var wasInactive = (idx !== root.activeIndex);
+                            var charPos = 0;
                             if (wasInactive) {
-                                root.setActiveBlock(idx, 0);
+                                if (!isDecor && del && del.inactiveTextEditRef) {
+                                    var ptInactive = del.inactiveTextEditRef.mapFromItem(listMouseArea, mouse.x, mouse.y);
+                                    var rawPos = del.inactiveTextEditRef.positionAt(
+                                        Math.max(0, ptInactive.x),
+                                        Math.max(0, Math.min(del.inactiveTextEditRef.height - 1, ptInactive.y))
+                                    );
+                                    charPos = Math.max(0, Math.min(m.content ? m.content.length : 0, rawPos));
+                                } else if (!isDecor && del && del.contentWrapRef) {
+                                    var ptWrap = del.contentWrapRef.mapFromItem(listMouseArea, mouse.x, mouse.y);
+                                    var approxText = (m && m.content) ? m.content : "";
+                                    charPos = ptWrap.x > del.contentWrapRef.width * 0.5 ? approxText.length : 0;
+                                }
+                                root.setActiveBlock(idx, charPos);
                                 if (del && del.syncEditor) del.syncEditor();
+                                // Refine using persistentEditor once its font/geometry matches the new block
+                                if (!isDecor && del && del.contentWrapRef) {
+                                    var savedWrapPt = del.contentWrapRef.mapFromItem(listMouseArea, mouse.x, mouse.y);
+                                    var savedIdx = idx;
+                                    Qt.callLater(function() {
+                                        if (root.activeIndex !== savedIdx || !persistentEditor) return;
+                                        var d2 = blockListView.itemAtIndex(savedIdx);
+                                        if (d2 && d2.syncEditor) d2.syncEditor();
+                                        var pos2 = persistentEditor.positionAt(
+                                            Math.max(0, savedWrapPt.x),
+                                            Math.max(0, Math.min(Math.max(1, persistentEditor.contentHeight - 1), savedWrapPt.y))
+                                        );
+                                        if (pos2 >= 0) {
+                                            pos2 = Math.min(persistentEditor.text.length, pos2);
+                                            dragAnchorChar = pos2;
+                                            persistentEditor.cursorPosition = pos2;
+                                            root.activeCaret = pos2;
+                                        }
+                                    });
+                                }
+                            } else {
+                                var ptEditor = persistentEditor.mapFromItem(listMouseArea, mouse.x, mouse.y);
+                                charPos = isDecor ? 0 : Math.max(0, Math.min(
+                                    persistentEditor.text.length,
+                                    persistentEditor.positionAt(
+                                        Math.max(0, ptEditor.x),
+                                        Math.max(0, Math.min(Math.max(1, persistentEditor.contentHeight - 1), ptEditor.y))
+                                    )
+                                ));
+                                persistentEditor.cursorPosition = charPos;
+                                root.activeCaret = charPos;
                             }
-
-                            var ptEditor = persistentEditor.mapFromItem(listMouseArea, mouse.x, mouse.y);
-                            var charPos = isDecor ? 0 : Math.max(0, Math.min(persistentEditor.text.length, persistentEditor.positionAt(ptEditor.x, ptEditor.y)));
                             dragAnchorChar = charPos;
-                            persistentEditor.cursorPosition = charPos;
-                            root.activeCaret = charPos;
-
-                            if (wasInactive && !isDecor) {
-                                var savedClickX = mouse.x;
-                                var savedClickY = mouse.y;
-                                var savedIdx = idx;
-                                Qt.callLater(function() {
-                                    if (root.activeIndex !== savedIdx || !persistentEditor) return;
-                                    if (del && del.syncEditor) del.syncEditor();
-                                    var pt2 = persistentEditor.mapFromItem(listMouseArea, savedClickX, savedClickY);
-                                    var pos2 = Math.max(0, Math.min(persistentEditor.text.length, persistentEditor.positionAt(pt2.x, pt2.y)));
-                                    dragAnchorChar = pos2;
-                                    persistentEditor.cursorPosition = pos2;
-                                    root.activeCaret = pos2;
-                                });
-                            }
 
                             if (clickCount === 2) {
                                 persistentEditor.selectWord();
@@ -2292,9 +2345,9 @@ Item {
         }
     }
 
-    function navigateBlock(targetIndex, caretPos) {
+    function navigateBlock(targetIndex, caretPos, preserveX, fromBelow) {
         if (targetIndex < 0 || targetIndex >= blockListModel.count) return;
-        setActiveBlock(targetIndex, caretPos);
+        setActiveBlock(targetIndex, caretPos, preserveX, fromBelow);
     }
 
     function updateModelFromArray(arr) {
