@@ -1,10 +1,12 @@
 module qs.modules.ii.bar.island
 CircularGauge 1.0 CircularGauge.qml
+ConcentricGauge 1.0 ConcentricGauge.qml
 IslandTabs 1.0 IslandTabs.qml
 DashboardTab 1.0 DashboardTab.qml
 MediaTab 1.0 MediaTab.qml
 PerformanceTab 1.0 PerformanceTab.qml
 TasksTab 1.0 TasksTab.qml
+AiUsageTab 1.0 AiUsageTab.qml
 WorkspacesTab 1.0 WorkspacesTab.qml
 IslandCollapsed 1.0 IslandCollapsed.qml
 IslandWindow 1.0 IslandWindow.qml

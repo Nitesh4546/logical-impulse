@@ -1059,7 +1059,7 @@ Item {
             }
 
             ContentSubsection {
-                title: Translation.tr("Media Mascot / Custom GIF")
+                title: ""
 
                 ConfigRow {
                     Layout.fillWidth: true

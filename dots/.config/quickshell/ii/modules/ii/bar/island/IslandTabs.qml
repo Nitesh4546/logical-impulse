@@ -17,7 +17,8 @@ Item {
         { "id": "dashboard", "label": Translation.tr("Dashboard"), "icon": "grid_view", "enabled": Config.options?.bar?.island?.tabs?.dashboard ?? true },
         { "id": "media", "label": Translation.tr("Media"), "icon": "queue_music", "enabled": Config.options?.bar?.island?.tabs?.media ?? true },
         { "id": "performance", "label": Translation.tr("Performance"), "icon": "speed", "enabled": Config.options?.bar?.island?.tabs?.performance ?? true },
-        { "id": "tasks", "label": Translation.tr("Tasks"), "icon": "checklist", "enabled": (Config.options?.bar?.island?.tabs?.tasks ?? (Config.options?.bar?.island?.tabs?.workspaces ?? true)) }
+        { "id": "tasks", "label": Translation.tr("Tasks"), "icon": "checklist", "enabled": (Config.options?.bar?.island?.tabs?.tasks ?? (Config.options?.bar?.island?.tabs?.workspaces ?? true)) },
+        { "id": "ai", "label": Translation.tr("AI"), "icon": "auto_awesome", "enabled": Config.options?.bar?.island?.tabs?.aiUsage ?? true }
     ]
 
     readonly property var visibleTabs: allTabs.filter(t => t.enabled)

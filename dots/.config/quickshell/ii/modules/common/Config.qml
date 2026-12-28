@@ -392,6 +392,11 @@ Singleton {
                         property bool performance: true
                         property bool tasks: true
                         property bool workspaces: true
+                        property bool aiUsage: true
+                    }
+                    property JsonObject aiUsage: JsonObject {
+                        property list<string> hiddenProviders: []
+                        property var customTools: []
                     }
                     property JsonObject dashboard: JsonObject {
                         property JsonObject tiles: JsonObject {

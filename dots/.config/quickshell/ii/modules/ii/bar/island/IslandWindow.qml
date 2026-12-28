@@ -279,6 +279,14 @@ Scope {
                                 visible: active
                                 source: "TasksTab.qml"
                             }
+
+                            // Tab 5: AI Usage
+                            Loader {
+                                anchors.fill: parent
+                                active: (GlobalStates.islandOpen || panelCard.isAnimating) && islandTabs.currentTab === "ai"
+                                visible: active
+                                source: "AiUsageTab.qml"
+                            }
                         }
                     }
                 }
