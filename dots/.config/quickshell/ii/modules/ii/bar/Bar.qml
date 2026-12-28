@@ -113,7 +113,69 @@ Scope {
                 property bool superShow: false
                 property bool keepOpenOnHover: false
                 property bool specialWorkspaceOpen: false
-                property bool mustShow: (barRoot.effectiveHoverReveal && hoverRegion.containsMouse) || superShow || keepOpenOnHover || (TrayService.openMenuCount > 0) || (GlobalStates.openBarPopupCount > 0) || isActiveWorkspaceEmpty || specialWorkspaceOpen
+                property bool activeWindowTouchesBar: true
+                property bool mustShow: (barRoot.effectiveHoverReveal && hoverRegion.containsMouse) || superShow || keepOpenOnHover || (TrayService.openMenuCount > 0) || (GlobalStates.openBarPopupCount > 0) || isActiveWorkspaceEmpty || specialWorkspaceOpen || (barRoot.effectiveAutoHide && !barRoot.isFullscreen && !barRoot.activeWindowTouchesBar)
+
+                function scheduleActiveWindowCheck() {
+                    if (!barRoot.effectiveAutoHide) {
+                        barRoot.activeWindowTouchesBar = true;
+                        return;
+                    }
+                    activeWindowBarTimer.restart();
+                }
+
+                Timer {
+                    id: activeWindowBarTimer
+                    interval: 60
+                    repeat: false
+                    onTriggered: {
+                        if (!barRoot.effectiveAutoHide) return;
+                        checkActiveWindowBarProc.running = false;
+                        checkActiveWindowBarProc.running = true;
+                    }
+                }
+
+                Process {
+                    id: checkActiveWindowBarProc
+                    command: ["hyprctl", "activewindow", "-j"]
+                    stdout: StdioCollector {
+                        id: activeWinOut
+                        onStreamFinished: {
+                            try {
+                                const w = JSON.parse(activeWinOut.text);
+                                if (!w || !w.address || !w.at || !w.size) {
+                                    barRoot.activeWindowTouchesBar = false;
+                                    return;
+                                }
+                                const monId = w.monitor;
+                                const myMon = Hyprland.monitors.values.find(m => m.name === barRoot.screen?.name);
+                                if (myMon && monId !== undefined && myMon.id !== undefined && monId !== myMon.id) {
+                                    barRoot.activeWindowTouchesBar = false;
+                                    return;
+                                }
+                                const wx = Number(w.at[0]);
+                                const wy = Number(w.at[1]);
+                                const ww = Number(w.size[0]);
+                                const wh = Number(w.size[1]);
+                                const sx = Number(barRoot.screen?.x ?? 0);
+                                const sy = Number(barRoot.screen?.y ?? 0);
+                                const sw = Number(barRoot.screen?.width ?? 0);
+                                const sh = Number(barRoot.screen?.height ?? 0);
+                                const barH = Number(barContent.height);
+                                const margin = Number(Config.options.bar.screenMargin ?? 0);
+                                const hOverlap = (wx < sx + sw) && (wx + ww > sx);
+                                const vOverlap = Config.options.bar.bottom
+                                    ? (wy + wh > sy + sh - margin - barH)
+                                    : (wy < sy + margin + barH);
+                                barRoot.activeWindowTouchesBar = hOverlap && vOverlap;
+                            } catch (e) {
+                                barRoot.activeWindowTouchesBar = false;
+                            }
+                        }
+                    }
+                }
+
+                onEffectiveAutoHideChanged: barRoot.scheduleActiveWindowCheck()
 
                 Connections {
                     target: Hyprland
@@ -134,6 +196,20 @@ Scope {
                             }
                         } else if (event.name === "configreloaded") {
                             specialGapSyncTimer.restart();
+                            barRoot.scheduleActiveWindowCheck();
+                        } else if (
+                            event.name === "activewindow" ||
+                            event.name === "activewindowv2" ||
+                            event.name === "movewindow" ||
+                            event.name === "movewindowv2" ||
+                            event.name === "openwindow" ||
+                            event.name === "closewindow" ||
+                            event.name === "changefloatingmode" ||
+                            event.name === "fullscreen" ||
+                            event.name === "workspace" ||
+                            event.name === "workspacev2"
+                        ) {
+                            barRoot.scheduleActiveWindowCheck();
                         }
                     }
                 }
@@ -224,6 +300,7 @@ Scope {
                 Component.onCompleted: {
                     GlobalFocusGrab.addPersistent(barRoot);
                     syncSpecialWorkspaceGap();
+                    barRoot.scheduleActiveWindowCheck();
                 }
                 Component.onDestruction: {
                     GlobalFocusGrab.removePersistent(barRoot);
