@@ -22,77 +22,81 @@ ContentPage {
     ]
 
     ContentSection {
-        icon: "animation"
-        title: Translation.tr("Wallpaper Transition")
-
-        ConfigSelectionArray {
-            currentValue: Config.options.background.transition.type
-            onSelected: newValue => {
-                Config.options.background.transition.type = newValue;
-            }
-            options: [
-                { displayName: Translation.tr("None"), icon: "block", value: "none" },
-                { displayName: Translation.tr("Fade"), icon: "blur_on", value: "fade" },
-                { displayName: Translation.tr("Wipe"), icon: "view_column", value: "wipe" },
-                { displayName: Translation.tr("Zoom"), icon: "zoom_in", value: "zoom" },
-                { displayName: Translation.tr("Circle Reveal"), icon: "adjust", value: "circle" }
-            ]
-        }
-
-        ConfigSpinBox {
-            icon: "timer"
-            text: Translation.tr("Transition duration (ms)")
-            value: Config.options.background.transition.duration
-            from: 100
-            to: 3000
-            stepSize: 50
-            onValueChanged: {
-                Config.options.background.transition.duration = value;
-            }
-        }
-    }
-
-    ContentSection {
-        icon: "sync_alt"
-        title: Translation.tr("Parallax")
-
-        ConfigSwitch {
-            buttonIcon: "unfold_more_double"
-            text: Translation.tr("Vertical")
-            checked: Config.options.background.parallax.vertical
-            onCheckedChanged: {
-                Config.options.background.parallax.vertical = checked;
-            }
-        }
+        id: settingsTodo
+        icon: "checklist"
+        title: Translation.tr("Widget: To-Do")
 
         ConfigRow {
-            uniform: true
+            Layout.fillWidth: true
             ConfigSwitch {
-                buttonIcon: "counter_1"
-                text: Translation.tr("Depends on workspace")
-                checked: Config.options.background.parallax.enableWorkspace
+                buttonIcon: "check"
+                text: Translation.tr("Enable")
+                checked: Config.options?.background?.widgets?.todo?.enable ?? false
                 onCheckedChanged: {
-                    Config.options.background.parallax.enableWorkspace = checked;
-                }
-            }
-            ConfigSwitch {
-                buttonIcon: "side_navigation"
-                text: Translation.tr("Depends on sidebars")
-                checked: Config.options.background.parallax.enableSidebar
-                onCheckedChanged: {
-                    Config.options.background.parallax.enableSidebar = checked;
+                    Config.options.background.widgets.todo.enable = checked;
                 }
             }
         }
+
+        ContentSubsection {
+            visible: Config.options?.background?.widgets?.todo?.enable ?? false
+            title: Translation.tr("Placement strategy")
+
+            ConfigSelectionArray {
+                currentValue: Config.options?.background?.widgets?.todo?.placementStrategy ?? "free"
+                onSelected: newValue => {
+                    Config.options.background.widgets.todo.placementStrategy = newValue;
+                }
+                options: [
+                    {
+                        displayName: Translation.tr("Draggable"),
+                        icon: "drag_pan",
+                        value: "free"
+                    },
+                    {
+                        displayName: Translation.tr("Least busy"),
+                        icon: "category",
+                        value: "leastBusy"
+                    },
+                    {
+                        displayName: Translation.tr("Most busy"),
+                        icon: "shapes",
+                        value: "mostBusy"
+                    }
+                ]
+            }
+        }
+
         ConfigSpinBox {
-            icon: "loupe"
-            text: Translation.tr("Preferred wallpaper zoom (%)")
-            value: Config.options.background.parallax.workspaceZoom * 100
-            from: 10
-            to: 200
+            visible: Config.options?.background?.widgets?.todo?.enable ?? false
+            icon: "format_list_numbered"
+            text: Translation.tr("Max tasks shown")
+            value: Config.options?.background?.widgets?.todo?.maxTasks ?? 5
+            from: 1
+            to: 10
             stepSize: 1
             onValueChanged: {
-                Config.options.background.parallax.workspaceZoom = value / 100;
+                Config.options.background.widgets.todo.maxTasks = value;
+            }
+        }
+
+        ConfigSwitch {
+            visible: Config.options?.background?.widgets?.todo?.enable ?? false
+            buttonIcon: "priority_high"
+            text: Translation.tr("Prioritize highest-priority tasks first")
+            checked: Config.options?.background?.widgets?.todo?.sortByPriority ?? true
+            onCheckedChanged: {
+                Config.options.background.widgets.todo.sortByPriority = checked;
+            }
+        }
+
+        ConfigSwitch {
+            visible: Config.options?.background?.widgets?.todo?.enable ?? false
+            buttonIcon: "event"
+            text: Translation.tr("Show due dates")
+            checked: Config.options?.background?.widgets?.todo?.showDueDate ?? true
+            onCheckedChanged: {
+                Config.options.background.widgets.todo.showDueDate = checked;
             }
         }
     }

@@ -229,15 +229,16 @@ Scope {
                 }
                 exclusionMode: ExclusionMode.Ignore
                 readonly property real effectiveBaseHeight: Config.options?.bar?.pills?.height ?? Appearance.sizes.baseBarHeight
-                readonly property real effectiveDefaultBarHeight: barRoot.effectiveBaseHeight + (Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0)
+                readonly property int effectiveEdgeMargin: Config.options?.bar?.pills?.edgeMargin ?? 5
+                readonly property real effectiveContentHeight: (Config.options.bar.style === "pills" || Config.options.bar.cornerStyle === 1)
+                    ? (barRoot.effectiveBaseHeight + barRoot.effectiveEdgeMargin * 2)
+                    : barRoot.effectiveBaseHeight
                 exclusiveZone: (barRoot.effectiveAutoHide && (!mustShow || !barRoot.effectivePushWindows)) ? 0 :
-                    ((Config.options.bar.screenMargin ?? 0) + (Config.options.bar.style === "pills" ?
-                        ((Config.options?.bar?.pills?.height ?? Appearance.sizes.baseBarHeight) + (Config.options?.bar?.pills?.edgeMargin ?? 5)) :
-                        barRoot.effectiveDefaultBarHeight))
+                    ((Config.options.bar.screenMargin ?? 0) + barRoot.effectiveBaseHeight + ((Config.options.bar.style === "pills" || Config.options.bar.cornerStyle === 1) ? barRoot.effectiveEdgeMargin : 0))
                 WlrLayershell.namespace: "quickshell:bar"
                 implicitHeight: (Config.options.bar.style === "pills") ?
-                    ((Config.options?.bar?.pills?.height ?? Appearance.sizes.baseBarHeight) + (Config.options?.bar?.pills?.edgeMargin ?? 5) * 2) :
-                    (barRoot.effectiveDefaultBarHeight + Appearance.rounding.screenRounding)
+                    barRoot.effectiveContentHeight :
+                    (barRoot.effectiveContentHeight + Appearance.rounding.screenRounding)
                 mask: Region {
                     item: hoverMaskRegion
                 }
@@ -273,13 +274,9 @@ Scope {
 
                 readonly property int specialGapOut: 35
                 readonly property int specialBarGap: 5
-                readonly property real barVisualEdge: Config.options.bar.style === "pills"
-                    ? ((Config.options.bar.screenMargin ?? 0) + (Config.options?.bar?.pills?.edgeMargin ?? 5) + (Config.options?.bar?.pills?.height ?? Appearance.sizes.baseBarHeight))
-                    : ((Config.options.bar.screenMargin ?? 0) + barRoot.effectiveDefaultBarHeight - (Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0))
+                readonly property real barVisualEdge: (Config.options.bar.screenMargin ?? 0) + barRoot.effectiveBaseHeight + ((Config.options.bar.style === "pills" || Config.options.bar.cornerStyle === 1) ? barRoot.effectiveEdgeMargin : 0)
                 readonly property real barShowingExclusiveZone: (barRoot.effectiveAutoHide && !barRoot.effectivePushWindows) ? 0 :
-                    ((Config.options.bar.screenMargin ?? 0) + (Config.options.bar.style === "pills" ?
-                        ((Config.options?.bar?.pills?.height ?? Appearance.sizes.baseBarHeight) + (Config.options?.bar?.pills?.edgeMargin ?? 5)) :
-                        barRoot.effectiveDefaultBarHeight))
+                    ((Config.options.bar.screenMargin ?? 0) + barRoot.effectiveBaseHeight + ((Config.options.bar.style === "pills" || Config.options.bar.cornerStyle === 1) ? barRoot.effectiveEdgeMargin : 0))
                 readonly property int specialTopGap: (!Config.options.bar.bottom && !Config.options.bar.vertical)
                     ? Math.max(0, Math.round(barRoot.barVisualEdge + barRoot.specialBarGap - barRoot.barShowingExclusiveZone))
                     : barRoot.specialGapOut
@@ -359,9 +356,7 @@ Scope {
                         active: !barRoot.gameModeAutoHide || barRoot.mustShow
                         visible: active
 
-                        height: (Config.options.bar.style === "pills") ?
-                            ((Config.options?.bar?.pills?.height ?? Appearance.sizes.baseBarHeight) + (Config.options?.bar?.pills?.edgeMargin ?? 5) * 2) :
-                            barRoot.effectiveDefaultBarHeight
+                        height: barRoot.effectiveContentHeight
                         anchors {
                             right: parent.right
                             left: parent.left

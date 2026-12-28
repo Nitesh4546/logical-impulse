@@ -753,8 +753,48 @@ ContentPage {
     }
 
     ContentSection {
-        icon: "wallpaper"
-        title: Translation.tr("Wallpaper")
+        icon: "sync_alt"
+        title: Translation.tr("Parallax")
+
+        ConfigSwitch {
+            buttonIcon: "unfold_more_double"
+            text: Translation.tr("Vertical")
+            checked: Config.options.background.parallax.vertical
+            onCheckedChanged: {
+                Config.options.background.parallax.vertical = checked;
+            }
+        }
+
+        ConfigRow {
+            uniform: true
+            ConfigSwitch {
+                buttonIcon: "counter_1"
+                text: Translation.tr("Depends on workspace")
+                checked: Config.options.background.parallax.enableWorkspace
+                onCheckedChanged: {
+                    Config.options.background.parallax.enableWorkspace = checked;
+                }
+            }
+            ConfigSwitch {
+                buttonIcon: "side_navigation"
+                text: Translation.tr("Depends on sidebars")
+                checked: Config.options.background.parallax.enableSidebar
+                onCheckedChanged: {
+                    Config.options.background.parallax.enableSidebar = checked;
+                }
+            }
+        }
+        ConfigSpinBox {
+            icon: "loupe"
+            text: Translation.tr("Preferred wallpaper zoom (%)")
+            value: Config.options.background.parallax.workspaceZoom * 100
+            from: 10
+            to: 200
+            stepSize: 1
+            onValueChanged: {
+                Config.options.background.parallax.workspaceZoom = value / 100;
+            }
+        }
 
         ContentSubsection {
             title: Translation.tr("Parallax after the last workspace")
@@ -845,25 +885,31 @@ ContentPage {
                 title: Translation.tr("Bar style")
 
                 ConfigSelectionArray {
-                    currentValue: Config.options.bar.cornerStyle
+                    currentValue: Config.options.bar.style ?? "default"
                     onSelected: newValue => {
-                        Config.options.bar.cornerStyle = newValue; // Update local copy
+                        if (newValue === "pills") {
+                            const existingCaps = Config.options?.bar?.pills?.capsules;
+                            const hasValidCapsules = existingCaps && typeof existingCaps.length === "number" && existingCaps.length > 0;
+                            if (!hasValidCapsules) {
+                                Config.options.bar.pills.capsules = [
+                                    { "id": "left", "name": "Left", "enabled": true, "anchor": "left", "items": ["launcher", "workspaces", "activeWindow"] },
+                                    { "id": "center", "name": "Center", "enabled": true, "anchor": "center", "items": ["clock", "media", "nextEvent"] },
+                                    { "id": "right", "name": "Right", "enabled": true, "anchor": "right", "items": ["tray", "privacy", "keepAwake", "network", "battery", "volume", "notifications"] }
+                                ];
+                            }
+                        }
+                        Config.options.bar.style = newValue;
                     }
                     options: [
                         {
-                            displayName: Translation.tr("Hug"),
-                            icon: "line_curve",
-                            value: 0
-                        },
-                        {
-                            displayName: Translation.tr("Float"),
-                            icon: "page_header",
-                            value: 1
-                        },
-                        {
-                            displayName: Translation.tr("Rect"),
+                            displayName: Translation.tr("Default"),
                             icon: "toolbar",
-                            value: 2
+                            value: "default"
+                        },
+                        {
+                            displayName: Translation.tr("Pills"),
+                            icon: "view_carousel",
+                            value: "pills"
                         }
                     ]
                 }
@@ -898,7 +944,6 @@ ContentPage {
                     ]
                 }
             }
-            
         }
     }
 

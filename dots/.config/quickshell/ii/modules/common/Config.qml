@@ -266,6 +266,15 @@ Singleton {
                         property real y: 240
                         property string sizeMode: "3x2"
                     }
+                    property JsonObject todo: JsonObject {
+                        property bool enable: false
+                        property string placementStrategy: "free" // "free", "leastBusy", "mostBusy"
+                        property real x: 100
+                        property real y: 400
+                        property int maxTasks: 5
+                        property bool sortByPriority: true
+                        property bool showDueDate: true
+                    }
                     property JsonObject usage: JsonObject {
                         property bool enable: false
                         property string placementStrategy: "free" // "free", "leastBusy", "mostBusy"

@@ -19,9 +19,9 @@ Item { // Bar content region
 
     readonly property real effectivePillWidth: Config.options?.bar?.pills?.height ?? Appearance.sizes.baseVerticalBarWidth
     readonly property int pillEdgeMargin: Config.options?.bar?.pills?.edgeMargin ?? 5
-    implicitWidth: (Config.options.bar.style === "pills")
+    implicitWidth: (Config.options.bar.style === "pills" || Config.options.bar.cornerStyle === 1)
         ? (effectivePillWidth + pillEdgeMargin * 2)
-        : (effectivePillWidth + (Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0))
+        : effectivePillWidth
     width: implicitWidth
 
     PillsBarContent {

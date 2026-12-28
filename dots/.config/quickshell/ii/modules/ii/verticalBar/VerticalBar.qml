@@ -215,16 +215,17 @@ Scope {
 
                 exclusionMode: ExclusionMode.Ignore
                 readonly property real effectiveBaseWidth: Config.options?.bar?.pills?.height ?? Appearance.sizes.baseVerticalBarWidth
-                readonly property real effectiveDefaultBarWidth: barRoot.effectiveBaseWidth + (Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0)
+                readonly property int effectiveEdgeMargin: Config.options?.bar?.pills?.edgeMargin ?? 5
+                readonly property real effectiveContentWidth: (Config.options.bar.style === "pills" || Config.options.bar.cornerStyle === 1)
+                    ? (barRoot.effectiveBaseWidth + barRoot.effectiveEdgeMargin * 2)
+                    : barRoot.effectiveBaseWidth
                 exclusiveZone: (barRoot.effectiveAutoHide && (!mustShow || !barRoot.effectivePushWindows)) ? 0 :
-                    ((Config.options.bar.screenMargin ?? 0) + (Config.options.bar.style === "pills" ?
-                        ((Config.options?.bar?.pills?.height ?? Appearance.sizes.baseVerticalBarWidth) + (Config.options?.bar?.pills?.edgeMargin ?? 5)) :
-                        barRoot.effectiveDefaultBarWidth))
+                    ((Config.options.bar.screenMargin ?? 0) + barRoot.effectiveBaseWidth + ((Config.options.bar.style === "pills" || Config.options.bar.cornerStyle === 1) ? barRoot.effectiveEdgeMargin : 0))
                 WlrLayershell.namespace: "quickshell:verticalBar"
                 // WlrLayershell.layer: WlrLayer.Overlay // TODO enable this when bar can hide when fullscreen
                 implicitWidth: (Config.options.bar.style === "pills") ?
-                    ((Config.options?.bar?.pills?.height ?? Appearance.sizes.baseVerticalBarWidth) + (Config.options?.bar?.pills?.edgeMargin ?? 5) * 2) :
-                    (barRoot.effectiveDefaultBarWidth + Appearance.rounding.screenRounding)
+                    barRoot.effectiveContentWidth :
+                    (barRoot.effectiveContentWidth + Appearance.rounding.screenRounding)
                 mask: Region {
                     item: hoverMaskRegion
                 }
@@ -299,9 +300,7 @@ Scope {
                         active: !barRoot.gameModeAutoHide || barRoot.mustShow
                         visible: active
 
-                        width: (Config.options.bar.style === "pills") ?
-                            ((Config.options?.bar?.pills?.height ?? Appearance.sizes.baseVerticalBarWidth) + (Config.options?.bar?.pills?.edgeMargin ?? 5) * 2) :
-                            barRoot.effectiveDefaultBarWidth
+                        width: barRoot.effectiveContentWidth
                         anchors {
                             top: parent.top
                             bottom: parent.bottom

@@ -22,6 +22,7 @@ import qs.modules.ii.background.widgets.systemMonitor
 import qs.modules.ii.background.widgets.visualizer
 import qs.modules.ii.background.widgets.customImage
 import qs.modules.ii.background.widgets.mediaPlayer
+import qs.modules.ii.background.widgets.todo
 
 Variants {
     id: root
@@ -705,6 +706,17 @@ Variants {
                         scaledScreenHeight: bgRoot.screen.height
                         wallpaperScale: 1
                         screenName: bgRoot.screen.name
+                    }
+                }
+
+                FadeLoader {
+                    shown: Config.options.background.widgets.todo?.enable ?? false
+                    sourceComponent: TodoWidget {
+                        screenWidth: bgRoot.screen.width
+                        screenHeight: bgRoot.screen.height
+                        scaledScreenWidth: bgRoot.screen.width
+                        scaledScreenHeight: bgRoot.screen.height
+                        wallpaperScale: 1
                     }
                 }
             }

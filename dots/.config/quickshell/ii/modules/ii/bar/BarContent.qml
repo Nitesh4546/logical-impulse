@@ -16,9 +16,9 @@ Item { // Bar content region
 
     readonly property real effectivePillHeight: Config.options?.bar?.pills?.height ?? Appearance.sizes.baseBarHeight
     readonly property int pillEdgeMargin: Config.options?.bar?.pills?.edgeMargin ?? 5
-    implicitHeight: (Config.options.bar.style === "pills")
+    implicitHeight: (Config.options.bar.style === "pills" || Config.options.bar.cornerStyle === 1)
         ? (effectivePillHeight + pillEdgeMargin * 2)
-        : (effectivePillHeight + (Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0))
+        : effectivePillHeight
     height: implicitHeight
 
     property var screen: root.QsWindow.window?.screen
@@ -133,7 +133,9 @@ Item { // Bar content region
         BarGroup {
             id: leftCenterGroup
             anchors.verticalCenter: parent.verticalCenter
-            implicitWidth: root.centerSideModuleWidth
+            implicitWidth: root.useShortenedForm === 0
+                ? Math.min(root.centerSideModuleWidth, 300)
+                : root.centerSideModuleWidth
 
             Resources {
                 alwaysShowAllResources: root.useShortenedForm === 2
@@ -179,7 +181,9 @@ Item { // Bar content region
         MouseArea {
             id: rightCenterGroup
             anchors.verticalCenter: parent.verticalCenter
-            implicitWidth: root.centerSideModuleWidth
+            implicitWidth: root.useShortenedForm === 0
+                ? Math.min(root.centerSideModuleWidth, Math.max(240, rightCenterGroupContent.implicitWidth))
+                : root.centerSideModuleWidth
             implicitHeight: rightCenterGroupContent.implicitHeight
 
             onPressed: {
@@ -212,6 +216,7 @@ Item { // Bar content region
     FocusedScrollMouseArea { // Right side | scroll to change volume
         id: barRightSideMouseArea
         visible: (Config.options.bar.style !== "pills")
+        clip: true
 
         anchors {
             top: parent.top
