@@ -57,7 +57,30 @@ Singleton {
 
     function applySyncedTasks(tasks) {
         if (!Array.isArray(tasks)) return;
-        root.list = tasks;
+        // Preserve local-only fields (priority, reminder) from current live list
+        // so in-flight Google Sync responses never overwrite edits made during sync.
+        const byId = {};
+        const byGoogleId = {};
+        for (let i = 0; i < root.list.length; i++) {
+            const cur = root.list[i];
+            if (!cur) continue;
+            if (cur.id) byId[cur.id] = cur;
+            if (cur.googleId) byGoogleId[cur.googleId] = cur;
+        }
+        const merged = tasks.map(function(t) {
+            if (!t) return t;
+            const local = (t.id && byId[t.id]) || (t.googleId && byGoogleId[t.googleId]) || null;
+            if (!local) return t;
+            const localPri = Math.max(0, Math.min(3, parseInt(local.priority) || 0));
+            const keepReminder = (local.reminder !== undefined && local.reminder !== null && parseInt(local.reminder) >= 0)
+                ? parseInt(local.reminder)
+                : ((t.reminder !== undefined && t.reminder !== null) ? parseInt(t.reminder) : -1);
+            return Object.assign({}, t, {
+                "priority": localPri,
+                "reminder": keepReminder
+            });
+        });
+        root.list = merged;
         todoFileView.setText(JSON.stringify(root.list));
     }
 
@@ -182,8 +205,10 @@ Singleton {
         if (index >= 0 && index < list.length) {
             let p = parseInt(priority);
             if (isNaN(p)) p = 0;
-            list[index].priority = Math.max(0, Math.min(3, p));
-            root.list = list.slice(0);
+            const clamped = Math.max(0, Math.min(3, p));
+            const next = list.slice(0);
+            next[index] = Object.assign({}, next[index], { "priority": clamped });
+            root.list = next;
             todoFileView.setText(JSON.stringify(root.list));
         }
     }
@@ -218,16 +243,19 @@ Singleton {
 
     function updateTaskDetails(index, content, due, reminder, priority) {
         if (index >= 0 && index < list.length) {
+            const next = list.slice(0);
+            const updated = Object.assign({}, next[index]);
             let trimmed = (content || "").trim();
-            if (trimmed.length > 0) list[index].content = trimmed;
-            if (due !== undefined && due !== null) list[index].due = due || "";
-            if (reminder !== undefined && reminder !== null) list[index].reminder = parseInt(reminder);
+            if (trimmed.length > 0) updated.content = trimmed;
+            if (due !== undefined && due !== null) updated.due = due || "";
+            if (reminder !== undefined && reminder !== null) updated.reminder = parseInt(reminder);
             if (priority !== undefined && priority !== null) {
                 let p = parseInt(priority);
-                list[index].priority = Math.max(0, Math.min(3, isNaN(p) ? 0 : p));
+                updated.priority = Math.max(0, Math.min(3, isNaN(p) ? 0 : p));
             }
-            const taskId = list[index].id;
-            root.list = list.slice(0);
+            next[index] = updated;
+            const taskId = updated.id;
+            root.list = next;
             todoFileView.setText(JSON.stringify(root.list));
             if (taskId) {
                 const t = root.getTaskById(taskId);
