@@ -690,16 +690,6 @@ Item {
             title: Translation.tr("Pills Appearance")
 
             ConfigSpinBox {
-                icon: "height"
-                text: Translation.tr("Pill height (px)")
-                value: Config.options?.bar?.pills?.height ?? Math.round(Appearance.sizes.baseBarHeight)
-                from: 24
-                to: 64
-                stepSize: 2
-                onValueChanged: Config.options.bar.pills.height = value
-            }
-
-            ConfigSpinBox {
                 icon: "rounded_corner"
                 text: Translation.tr("Corner radius (px)")
                 value: Config.options?.bar?.pills?.radius ?? 20
@@ -707,36 +697,6 @@ Item {
                 to: 32
                 stepSize: 2
                 onValueChanged: Config.options.bar.pills.radius = value
-            }
-
-            ConfigSpinBox {
-                icon: "space_bar"
-                text: Translation.tr("Gap between capsules (px)")
-                value: Config.options?.bar?.pills?.gap ?? 8
-                from: 0
-                to: 30
-                stepSize: 2
-                onValueChanged: Config.options.bar.pills.gap = value
-            }
-
-            ConfigSpinBox {
-                icon: "border_outer"
-                text: Translation.tr("Edge margin (px)")
-                value: Config.options?.bar?.pills?.edgeMargin ?? 6
-                from: 0
-                to: 30
-                stepSize: 2
-                onValueChanged: Config.options.bar.pills.edgeMargin = value
-            }
-
-            ConfigSpinBox {
-                icon: "opacity"
-                text: Translation.tr("Background opacity (%)")
-                value: Math.round((Config.options?.bar?.pills?.bgOpacity ?? 0.92) * 100)
-                from: 40
-                to: 100
-                stepSize: 5
-                onValueChanged: Config.options.bar.pills.bgOpacity = value / 100
             }
 
             ConfigSwitch {

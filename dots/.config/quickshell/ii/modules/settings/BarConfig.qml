@@ -77,6 +77,46 @@ ContentPage {
             onValueChanged: Config.options.bar.screenMargin = value
         }
 
+        ConfigSpinBox {
+            icon: "height"
+            text: Translation.tr("Bar height / thickness (px)")
+            value: Config.options?.bar?.pills?.height ?? Math.round(Appearance.sizes.baseBarHeight)
+            from: 34
+            to: 56
+            stepSize: 2
+            onValueChanged: Config.options.bar.pills.height = value
+        }
+
+        ConfigSpinBox {
+            icon: "space_bar"
+            text: Translation.tr("Gap between groups / capsules (px)")
+            value: Config.options?.bar?.pills?.gap ?? 8
+            from: 0
+            to: 30
+            stepSize: 2
+            onValueChanged: Config.options.bar.pills.gap = value
+        }
+
+        ConfigSpinBox {
+            icon: "border_outer"
+            text: Translation.tr("Edge margin (px)")
+            value: Config.options?.bar?.pills?.edgeMargin ?? 6
+            from: 0
+            to: 30
+            stepSize: 2
+            onValueChanged: Config.options.bar.pills.edgeMargin = value
+        }
+
+        ConfigSpinBox {
+            icon: "opacity"
+            text: Translation.tr("Background opacity (%)")
+            value: Math.round((Config.options?.bar?.pills?.bgOpacity ?? 0.92) * 100)
+            from: 40
+            to: 100
+            stepSize: 5
+            onValueChanged: Config.options.bar.pills.bgOpacity = value / 100
+        }
+
         ConfigRow {
             ContentSubsection {
                 title: Translation.tr("Bar position")

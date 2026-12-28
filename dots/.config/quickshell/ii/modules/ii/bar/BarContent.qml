@@ -16,7 +16,9 @@ Item { // Bar content region
 
     readonly property real effectivePillHeight: Config.options?.bar?.pills?.height ?? Appearance.sizes.baseBarHeight
     readonly property int pillEdgeMargin: Config.options?.bar?.pills?.edgeMargin ?? 5
-    implicitHeight: (Config.options.bar.style === "pills") ? (effectivePillHeight + pillEdgeMargin * 2) : Appearance.sizes.barHeight
+    implicitHeight: (Config.options.bar.style === "pills")
+        ? (effectivePillHeight + pillEdgeMargin * 2)
+        : (effectivePillHeight + (Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0))
     height: implicitHeight
 
     property var screen: root.QsWindow.window?.screen
@@ -55,9 +57,11 @@ Item { // Bar content region
         visible: (Config.options.bar.style !== "pills")
         anchors {
             fill: parent
-            margins: Config.options.bar.cornerStyle === 1 ? (Appearance.sizes.hyprlandGapsOut) : 0 // idk why but +1 is needed
+            margins: Config.options.bar.cornerStyle === 1 ? (Config.options?.bar?.pills?.edgeMargin ?? Appearance.sizes.hyprlandGapsOut) : 0
         }
-        color: Config.options.bar.showBackground ? Appearance.colors.colLayer0 : "transparent"
+        color: Config.options.bar.showBackground
+            ? ColorUtils.applyAlpha(Appearance.colors.colLayer0, Appearance.disableEffects ? 1.0 : (Config.options?.bar?.pills?.bgOpacity ?? 0.92))
+            : "transparent"
         radius: Config.options.bar.cornerStyle === 1 ? Appearance.rounding.windowRounding : 0
         border.width: Config.options.bar.cornerStyle === 1 ? 1 : 0
         border.color: Appearance.colors.colLayer0Border
@@ -124,7 +128,7 @@ Item { // Bar content region
             bottom: parent.bottom
             horizontalCenter: parent.horizontalCenter
         }
-        spacing: 4
+        spacing: Math.min(16, Config.options?.bar?.pills?.gap ?? 4)
 
         BarGroup {
             id: leftCenterGroup
@@ -254,7 +258,7 @@ Item { // Bar content region
                 implicitHeight: indicatorsRowLayout.implicitHeight + 5 * 2
 
                 buttonRadius: Appearance.rounding.full
-                colBackground: barRightSideMouseArea.hovered ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
+                colBackground: rightSidebarButton.hovered ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
                 colBackgroundHover: Appearance.colors.colLayer1Hover
                 colRipple: Appearance.colors.colLayer1Active
                 colBackgroundToggled: Appearance.colors.colSecondaryContainer
@@ -274,7 +278,7 @@ Item { // Bar content region
                 RowLayout {
                     id: indicatorsRowLayout
                     anchors.centerIn: parent
-                    property real realSpacing: 15
+                    property real realSpacing: 10
                     spacing: 0
 
                     Revealer {
@@ -411,17 +415,15 @@ Item { // Bar content region
                 visible: root.useShortenedForm === 0
                 Layout.fillWidth: false
                 Layout.fillHeight: true
+                Layout.rightMargin: 4
                 invertSide: Config?.options.bar.bottom
             }
 
-            Item {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-            }
-
-            // Weather
+            // Weather (grouped cleanly beside SysTray on the right)
             Loader {
-                Layout.leftMargin: 4
+                Layout.rightMargin: 4
+                Layout.leftMargin: 6
+                Layout.alignment: Qt.AlignVCenter
                 active: Config.options.bar.weather.enable
 
                 sourceComponent: BarGroup {
@@ -431,7 +433,7 @@ Item { // Bar content region
 
             // Next event & task indicator
             Loader {
-                Layout.leftMargin: (item && item.hasItem) ? 4 : 0
+                Layout.rightMargin: (item && item.hasItem) ? 4 : 0
                 Layout.preferredWidth: (item && item.hasItem) ? item.implicitWidth : 0
                 Layout.preferredHeight: item ? item.implicitHeight : 0
                 Layout.alignment: Qt.AlignVCenter
@@ -441,6 +443,11 @@ Item { // Bar content region
                 sourceComponent: NextEventWidget {
                     useShortenedForm: root.useShortenedForm
                 }
+            }
+
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
             }
         }
     }

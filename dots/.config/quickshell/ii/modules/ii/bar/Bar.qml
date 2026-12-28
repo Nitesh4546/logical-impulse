@@ -228,14 +228,16 @@ Scope {
                     }
                 }
                 exclusionMode: ExclusionMode.Ignore
+                readonly property real effectiveBaseHeight: Config.options?.bar?.pills?.height ?? Appearance.sizes.baseBarHeight
+                readonly property real effectiveDefaultBarHeight: barRoot.effectiveBaseHeight + (Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0)
                 exclusiveZone: (barRoot.effectiveAutoHide && (!mustShow || !barRoot.effectivePushWindows)) ? 0 :
                     ((Config.options.bar.screenMargin ?? 0) + (Config.options.bar.style === "pills" ?
                         ((Config.options?.bar?.pills?.height ?? Appearance.sizes.baseBarHeight) + (Config.options?.bar?.pills?.edgeMargin ?? 5)) :
-                        (Appearance.sizes.baseBarHeight + (Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0))))
+                        barRoot.effectiveDefaultBarHeight))
                 WlrLayershell.namespace: "quickshell:bar"
                 implicitHeight: (Config.options.bar.style === "pills") ?
                     ((Config.options?.bar?.pills?.height ?? Appearance.sizes.baseBarHeight) + (Config.options?.bar?.pills?.edgeMargin ?? 5) * 2) :
-                    (Appearance.sizes.barHeight + Appearance.rounding.screenRounding)
+                    (barRoot.effectiveDefaultBarHeight + Appearance.rounding.screenRounding)
                 mask: Region {
                     item: hoverMaskRegion
                 }
@@ -273,11 +275,11 @@ Scope {
                 readonly property int specialBarGap: 5
                 readonly property real barVisualEdge: Config.options.bar.style === "pills"
                     ? ((Config.options.bar.screenMargin ?? 0) + (Config.options?.bar?.pills?.edgeMargin ?? 5) + (Config.options?.bar?.pills?.height ?? Appearance.sizes.baseBarHeight))
-                    : ((Config.options.bar.screenMargin ?? 0) + Appearance.sizes.barHeight - (Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0))
+                    : ((Config.options.bar.screenMargin ?? 0) + barRoot.effectiveDefaultBarHeight - (Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0))
                 readonly property real barShowingExclusiveZone: (barRoot.effectiveAutoHide && !barRoot.effectivePushWindows) ? 0 :
                     ((Config.options.bar.screenMargin ?? 0) + (Config.options.bar.style === "pills" ?
                         ((Config.options?.bar?.pills?.height ?? Appearance.sizes.baseBarHeight) + (Config.options?.bar?.pills?.edgeMargin ?? 5)) :
-                        (Appearance.sizes.baseBarHeight + (Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0))))
+                        barRoot.effectiveDefaultBarHeight))
                 readonly property int specialTopGap: (!Config.options.bar.bottom && !Config.options.bar.vertical)
                     ? Math.max(0, Math.round(barRoot.barVisualEdge + barRoot.specialBarGap - barRoot.barShowingExclusiveZone))
                     : barRoot.specialGapOut
@@ -359,7 +361,7 @@ Scope {
 
                         height: (Config.options.bar.style === "pills") ?
                             ((Config.options?.bar?.pills?.height ?? Appearance.sizes.baseBarHeight) + (Config.options?.bar?.pills?.edgeMargin ?? 5) * 2) :
-                            Appearance.sizes.barHeight
+                            barRoot.effectiveDefaultBarHeight
                         anchors {
                             right: parent.right
                             left: parent.left

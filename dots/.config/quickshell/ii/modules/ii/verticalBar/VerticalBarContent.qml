@@ -19,7 +19,9 @@ Item { // Bar content region
 
     readonly property real effectivePillWidth: Config.options?.bar?.pills?.height ?? Appearance.sizes.baseVerticalBarWidth
     readonly property int pillEdgeMargin: Config.options?.bar?.pills?.edgeMargin ?? 5
-    implicitWidth: (Config.options.bar.style === "pills") ? (effectivePillWidth + pillEdgeMargin * 2) : Appearance.sizes.verticalBarWidth
+    implicitWidth: (Config.options.bar.style === "pills")
+        ? (effectivePillWidth + pillEdgeMargin * 2)
+        : (effectivePillWidth + (Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0))
     width: implicitWidth
 
     PillsBarContent {
@@ -52,9 +54,11 @@ Item { // Bar content region
         visible: (Config.options.bar.style !== "pills")
         anchors {
             fill: parent
-            margins: Config.options.bar.cornerStyle === 1 ? (Appearance.sizes.hyprlandGapsOut) : 0 // idk why but +1 is needed
+            margins: Config.options.bar.cornerStyle === 1 ? (Config.options?.bar?.pills?.edgeMargin ?? Appearance.sizes.hyprlandGapsOut) : 0
         }
-        color: Config.options.bar.showBackground ? Appearance.colors.colLayer0 : "transparent"
+        color: Config.options.bar.showBackground
+            ? ColorUtils.applyAlpha(Appearance.colors.colLayer0, Appearance.disableEffects ? 1.0 : (Config.options?.bar?.pills?.bgOpacity ?? 0.92))
+            : "transparent"
         radius: Config.options.bar.cornerStyle === 1 ? Appearance.rounding.windowRounding : 0
         border.width: Config.options.bar.cornerStyle === 1 ? 1 : 0
         border.color: Appearance.colors.colLayer0Border
@@ -63,11 +67,12 @@ Item { // Bar content region
     FocusedScrollMouseArea { // Top section | scroll to change brightness
         id: barTopSectionMouseArea
         visible: (Config.options.bar.style !== "pills")
-        anchors.top: parent.top
-        implicitHeight: topSectionColumnLayout.implicitHeight
-        implicitWidth: Appearance.sizes.baseVerticalBarWidth
-        height: (root.height - middleSection.height) / 2
-        width: Appearance.sizes.verticalBarWidth
+        anchors {
+            top: parent.top
+            left: parent.left
+            right: parent.right
+            bottom: middleSection.top
+        }
 
         onScrollDown: Brightness.decreaseBrightness()
         onScrollUp: Brightness.increaseBrightness()
@@ -98,8 +103,15 @@ Item { // Bar content region
     Column { // Middle section
         id: middleSection
         visible: (Config.options.bar.style !== "pills")
-        anchors.centerIn: parent
-        spacing: 4
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Math.max(
+            topSectionColumnLayout.implicitHeight + 8,
+            Math.min(
+                (parent.height - height) / 2,
+                parent.height - bottomSectionColumnLayout.implicitHeight - height - 8
+            )
+        )
+        spacing: Math.min(16, Config.options?.bar?.pills?.gap ?? 4)
 
         Bar.BarGroup {
             vertical: true
@@ -154,6 +166,7 @@ Item { // Bar content region
             VerticalClockWidget {
                 Layout.fillWidth: true
                 Layout.fillHeight: false
+                Layout.preferredHeight: implicitHeight
             }
 
             HorizontalBarSeparator {
@@ -183,6 +196,7 @@ Item { // Bar content region
                 visible: Battery.available
                 Layout.fillWidth: true
                 Layout.fillHeight: false
+                Layout.topMargin: 2
             }
             
         }
@@ -237,7 +251,7 @@ Item { // Bar content region
                 implicitWidth: indicatorsColumnLayout.implicitWidth + 6 * 2
 
                 buttonRadius: Appearance.rounding.full
-                colBackground: barBottomSectionMouseArea.hovered ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
+                colBackground: rightSidebarButton.hovered ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
                 colBackgroundHover: Appearance.colors.colLayer1Hover
                 colRipple: Appearance.colors.colLayer1Active
                 colBackgroundToggled: Appearance.colors.colSecondaryContainer

@@ -34,6 +34,8 @@ Scope {
 
                 property var brightnessMonitor: Brightness.getMonitorForScreen(barLoader.modelData)
                 property var workspacesForMonitor: Hyprland.workspaces.values.filter(workspace => workspace.monitor?.name === barRoot.screen?.name)
+                readonly property var activeWorkspaceForMonitor: workspacesForMonitor.filter(workspace => workspace.active)[0] ?? null
+                readonly property bool isActiveWorkspaceEmpty: !activeWorkspaceForMonitor || activeWorkspaceForMonitor.toplevels.values.length === 0
                 property var activeWorkspaceWithFullscreen: workspacesForMonitor.filter(workspace => ((workspace.toplevels.values.filter(window => window.wayland?.fullscreen)[0] != undefined) && workspace.active))[0]
                 property bool isFullscreen: (activeWorkspaceWithFullscreen != undefined) || (Boolean(Hyprland.activeWindow?.fullscreen) && (Hyprland.activeWindow?.monitor?.name === barRoot.screen?.name || !Hyprland.activeWindow?.monitor))
                 property bool hasOpenPanels: GlobalStates.islandOpen || GlobalStates.sidebarLeftOpen || GlobalStates.sidebarRightOpen || (TrayService.openMenuCount > 0)
@@ -63,22 +65,166 @@ Scope {
                         if (GlobalStates.superDown) showBarTimer.restart();
                         else {
                             showBarTimer.stop();
+                            if (barRoot.superShow) {
+                                if (hoverRegion.containsMouse) {
+                                    barRoot.keepOpenOnHover = true;
+                                    barRoot.superShow = false;
+                                } else {
+                                    checkCursorInBarProc.running = false;
+                                    checkCursorInBarProc.running = true;
+                                }
+                            } else {
+                                barRoot.superShow = false;
+                            }
+                        }
+                    }
+                }
+                Process {
+                    id: checkCursorInBarProc
+                    command: ["hyprctl", "cursorpos", "-j"]
+                    stdout: StdioCollector {
+                        id: cursorPosOut
+                        onStreamFinished: {
+                            let inside = false;
+                            try {
+                                const pos = JSON.parse(cursorPosOut.text);
+                                const cx = Number(pos.x);
+                                const cy = Number(pos.y);
+                                const sx = Number(barRoot.screen?.x ?? 0);
+                                const sy = Number(barRoot.screen?.y ?? 0);
+                                const sw = Number(barRoot.screen?.width ?? 0);
+                                const sh = Number(barRoot.screen?.height ?? 0);
+                                const barW = Number(barContent.width);
+                                const margin = Number(Config.options.bar.screenMargin ?? 0);
+                                const inY = (cy >= sy && cy <= sy + sh);
+                                const inX = Config.options.bar.bottom
+                                    ? (cx >= sx + sw - margin - barW && cx <= sx + sw)
+                                    : (cx >= sx && cx <= sx + margin + barW);
+                                inside = inX && inY;
+                            } catch (e) {
+                                inside = false;
+                            }
+                            if (inside) {
+                                barRoot.keepOpenOnHover = true;
+                            }
                             barRoot.superShow = false;
                         }
                     }
                 }
                 property bool superShow: false
-                property bool mustShow: (barRoot.effectiveHoverReveal && hoverRegion.containsMouse) || superShow || (TrayService.openMenuCount > 0)
+                property bool keepOpenOnHover: false
+                property bool specialWorkspaceOpen: false
+                property bool activeWindowTouchesBar: true
+                property bool mustShow: (barRoot.effectiveHoverReveal && hoverRegion.containsMouse) || superShow || keepOpenOnHover || (TrayService.openMenuCount > 0) || (GlobalStates.openBarPopupCount > 0) || isActiveWorkspaceEmpty || specialWorkspaceOpen || (barRoot.effectiveAutoHide && !barRoot.isFullscreen && !barRoot.activeWindowTouchesBar)
+
+                function scheduleActiveWindowCheck() {
+                    if (!barRoot.effectiveAutoHide) {
+                        barRoot.activeWindowTouchesBar = true;
+                        return;
+                    }
+                    activeWindowBarTimer.restart();
+                }
+
+                Timer {
+                    id: activeWindowBarTimer
+                    interval: 60
+                    repeat: false
+                    onTriggered: {
+                        if (!barRoot.effectiveAutoHide) return;
+                        checkActiveWindowBarProc.running = false;
+                        checkActiveWindowBarProc.running = true;
+                    }
+                }
+
+                Process {
+                    id: checkActiveWindowBarProc
+                    command: ["hyprctl", "activewindow", "-j"]
+                    stdout: StdioCollector {
+                        id: activeWinOut
+                        onStreamFinished: {
+                            try {
+                                const w = JSON.parse(activeWinOut.text);
+                                if (!w || !w.address || !w.at || !w.size) {
+                                    barRoot.activeWindowTouchesBar = false;
+                                    return;
+                                }
+                                const monId = w.monitor;
+                                const myMon = Hyprland.monitors.values.find(m => m.name === barRoot.screen?.name);
+                                if (myMon && monId !== undefined && myMon.id !== undefined && monId !== myMon.id) {
+                                    barRoot.activeWindowTouchesBar = false;
+                                    return;
+                                }
+                                const wx = Number(w.at[0]);
+                                const wy = Number(w.at[1]);
+                                const ww = Number(w.size[0]);
+                                const wh = Number(w.size[1]);
+                                const sx = Number(barRoot.screen?.x ?? 0);
+                                const sy = Number(barRoot.screen?.y ?? 0);
+                                const sw = Number(barRoot.screen?.width ?? 0);
+                                const sh = Number(barRoot.screen?.height ?? 0);
+                                const barW = Number(barContent.width);
+                                const margin = Number(Config.options.bar.screenMargin ?? 0);
+                                const vOverlap = (wy < sy + sh) && (wy + wh > sy);
+                                const hOverlap = Config.options.bar.bottom
+                                    ? (wx + ww > sx + sw - margin - barW)
+                                    : (wx < sx + margin + barW);
+                                barRoot.activeWindowTouchesBar = hOverlap && vOverlap;
+                            } catch (e) {
+                                barRoot.activeWindowTouchesBar = false;
+                            }
+                        }
+                    }
+                }
+
+                onEffectiveAutoHideChanged: barRoot.scheduleActiveWindowCheck()
+
+                Connections {
+                    target: Hyprland
+                    function onRawEvent(event) {
+                        if (event.name === "activespecial") {
+                            const parts = String(event.data ?? "").split(",");
+                            const wsName = parts[0] ?? "";
+                            const monName = parts[1] ?? "";
+                            if (!monName || monName === barRoot.screen?.name) {
+                                barRoot.specialWorkspaceOpen = wsName.length > 0;
+                            }
+                        } else if (event.name === "activespecialv2") {
+                            const parts = String(event.data ?? "").split(",");
+                            const wsName = parts[1] ?? "";
+                            const monName = parts[2] ?? "";
+                            if (!monName || monName === barRoot.screen?.name) {
+                                barRoot.specialWorkspaceOpen = wsName.length > 0;
+                            }
+                        } else if (
+                            event.name === "configreloaded" ||
+                            event.name === "activewindow" ||
+                            event.name === "activewindowv2" ||
+                            event.name === "movewindow" ||
+                            event.name === "movewindowv2" ||
+                            event.name === "openwindow" ||
+                            event.name === "closewindow" ||
+                            event.name === "changefloatingmode" ||
+                            event.name === "fullscreen" ||
+                            event.name === "workspace" ||
+                            event.name === "workspacev2"
+                        ) {
+                            barRoot.scheduleActiveWindowCheck();
+                        }
+                    }
+                }
+
                 exclusionMode: ExclusionMode.Ignore
+                readonly property real effectiveBaseWidth: Config.options?.bar?.pills?.height ?? Appearance.sizes.baseVerticalBarWidth
+                readonly property real effectiveDefaultBarWidth: barRoot.effectiveBaseWidth + (Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0)
                 exclusiveZone: (barRoot.effectiveAutoHide && (!mustShow || !barRoot.effectivePushWindows)) ? 0 :
-                    (Config.options.bar.style === "pills" ?
+                    ((Config.options.bar.screenMargin ?? 0) + (Config.options.bar.style === "pills" ?
                         ((Config.options?.bar?.pills?.height ?? Appearance.sizes.baseVerticalBarWidth) + (Config.options?.bar?.pills?.edgeMargin ?? 5)) :
-                        (Appearance.sizes.baseVerticalBarWidth + (Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0)))
+                        barRoot.effectiveDefaultBarWidth))
                 WlrLayershell.namespace: "quickshell:verticalBar"
                 // WlrLayershell.layer: WlrLayer.Overlay // TODO enable this when bar can hide when fullscreen
                 implicitWidth: (Config.options.bar.style === "pills") ?
                     ((Config.options?.bar?.pills?.height ?? Appearance.sizes.baseVerticalBarWidth) + (Config.options?.bar?.pills?.edgeMargin ?? 5) * 2) :
-                    (Appearance.sizes.verticalBarWidth + Appearance.rounding.screenRounding)
+                    (barRoot.effectiveDefaultBarWidth + Appearance.rounding.screenRounding)
                 mask: Region {
                     item: hoverMaskRegion
                 }
@@ -92,9 +238,15 @@ Scope {
                     bottom: true
                 }
 
+                margins {
+                    left: !Config.options.bar.bottom ? (Config.options.bar.screenMargin ?? 0) : 0
+                    right: Config.options.bar.bottom ? (Config.options.bar.screenMargin ?? 0) : 0
+                }
+
                 // Include in focus grab
                 Component.onCompleted: {
                     GlobalFocusGrab.addPersistent(barRoot);
+                    barRoot.scheduleActiveWindowCheck();
                 }
                 Component.onDestruction: {
                     GlobalFocusGrab.removePersistent(barRoot);
@@ -102,7 +254,12 @@ Scope {
 
                 MouseArea  {
                     id: hoverRegion
-                    hoverEnabled: barRoot.effectiveHoverReveal
+                    hoverEnabled: barRoot.effectiveHoverReveal || barRoot.superShow || barRoot.keepOpenOnHover
+                    onContainsMouseChanged: {
+                        if (!containsMouse && barRoot.keepOpenOnHover) {
+                            barRoot.keepOpenOnHover = false;
+                        }
+                    }
                     anchors.fill: parent
 
                     onPressed: mouse => {
@@ -144,7 +301,7 @@ Scope {
 
                         width: (Config.options.bar.style === "pills") ?
                             ((Config.options?.bar?.pills?.height ?? Appearance.sizes.baseVerticalBarWidth) + (Config.options?.bar?.pills?.edgeMargin ?? 5) * 2) :
-                            Appearance.sizes.verticalBarWidth
+                            barRoot.effectiveDefaultBarWidth
                         anchors {
                             top: parent.top
                             bottom: parent.bottom
