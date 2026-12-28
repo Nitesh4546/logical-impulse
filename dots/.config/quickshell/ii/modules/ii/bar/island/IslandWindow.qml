@@ -56,7 +56,7 @@ Scope {
                     const pt = mapToItem(panelCard, mouse.x, mouse.y);
                     if (pt.x < 0 || pt.x > panelCard.width || pt.y < 0 || pt.y > panelCard.height) {
                         GlobalStates.islandOpen = false;
-                        if (GlobalStates.sidebarLeftOpen) GlobalStates.sidebarLeftOpen = false;
+                        if (GlobalStates.sidebarLeftOpen && !GlobalStates.sidebarLeftPinned) GlobalStates.sidebarLeftOpen = false;
                         if (GlobalStates.sidebarRightOpen) GlobalStates.sidebarRightOpen = false;
                         GlobalFocusGrab.dismiss();
                     }
@@ -65,7 +65,7 @@ Scope {
                     const pt = mapToItem(panelCard, mouse.x, mouse.y);
                     if (pt.x < 0 || pt.x > panelCard.width || pt.y < 0 || pt.y > panelCard.height) {
                         GlobalStates.islandOpen = false;
-                        if (GlobalStates.sidebarLeftOpen) GlobalStates.sidebarLeftOpen = false;
+                        if (GlobalStates.sidebarLeftOpen && !GlobalStates.sidebarLeftPinned) GlobalStates.sidebarLeftOpen = false;
                         if (GlobalStates.sidebarRightOpen) GlobalStates.sidebarRightOpen = false;
                         GlobalFocusGrab.dismiss();
                     }

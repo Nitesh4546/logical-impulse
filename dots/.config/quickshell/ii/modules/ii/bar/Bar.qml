@@ -320,9 +320,9 @@ Scope {
                     }
 
                     onPressed: mouse => {
-                        const hasOpenPanels = GlobalStates.sidebarLeftOpen || GlobalStates.sidebarRightOpen || GlobalStates.islandOpen || (GlobalFocusGrab.dismissable.length > 0);
+                        const hasOpenPanels = (GlobalStates.sidebarLeftOpen && !GlobalStates.sidebarLeftPinned) || GlobalStates.sidebarRightOpen || GlobalStates.islandOpen || (GlobalFocusGrab.dismissable.length > 0);
                         if (Config.options.bar.style === "pills" && hasOpenPanels) {
-                            GlobalStates.sidebarLeftOpen = false;
+                            if (!GlobalStates.sidebarLeftPinned) GlobalStates.sidebarLeftOpen = false;
                             GlobalStates.sidebarRightOpen = false;
                             GlobalStates.islandOpen = false;
                             GlobalFocusGrab.dismiss();
@@ -332,9 +332,9 @@ Scope {
                         }
                     }
                     onClicked: mouse => {
-                        const hasOpenPanels = GlobalStates.sidebarLeftOpen || GlobalStates.sidebarRightOpen || GlobalStates.islandOpen || (GlobalFocusGrab.dismissable.length > 0);
+                        const hasOpenPanels = (GlobalStates.sidebarLeftOpen && !GlobalStates.sidebarLeftPinned) || GlobalStates.sidebarRightOpen || GlobalStates.islandOpen || (GlobalFocusGrab.dismissable.length > 0);
                         if (Config.options.bar.style === "pills" && hasOpenPanels) {
-                            GlobalStates.sidebarLeftOpen = false;
+                            if (!GlobalStates.sidebarLeftPinned) GlobalStates.sidebarLeftOpen = false;
                             GlobalStates.sidebarRightOpen = false;
                             GlobalStates.islandOpen = false;
                             GlobalFocusGrab.dismiss();

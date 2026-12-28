@@ -14,6 +14,7 @@ Singleton {
     signal openCheatsheetTab(int tabIndex)
     property bool crosshairOpen: false
     property bool sidebarLeftOpen: false
+    property bool sidebarLeftPinned: false
     property bool sidebarRightOpen: false
     property bool mediaControlsOpen: false
     property bool osdBrightnessOpen: false
@@ -42,7 +43,7 @@ Singleton {
 
     onIslandOpenChanged: {
         if (root.islandOpen) {
-            root.sidebarLeftOpen = false;
+            if (!root.sidebarLeftPinned) root.sidebarLeftOpen = false;
             root.sidebarRightOpen = false;
             root.mediaControlsOpen = false;
         } else {

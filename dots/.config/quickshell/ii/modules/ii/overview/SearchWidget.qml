@@ -20,7 +20,13 @@ Item { // Wrapper
     readonly property int typingResultLimit: 15 // Should be enough to cover the whole view
 
     property string searchingText: LauncherSearch.query
-    property bool showResults: searchingText != ""
+    property bool suppressResults: false
+    property bool showResults: !suppressResults && searchingText != ""
+    readonly property string appMenuStyle: Config.options?.search?.appMenuStyle ?? "list"
+    readonly property string appPrefix: Config.options?.search?.prefix?.app ?? ">"
+    readonly property bool isAppBrowseMode: (root.searchingText ?? "").startsWith(appPrefix)
+    readonly property bool showEmbeddedAppGrid: (appMenuStyle === "grid" || appMenuStyle === "categorized") && isAppBrowseMode
+    readonly property real appGridWidth: Math.min(860, Math.max(root.defaultContentWidth, (root.QsWindow.window?.screen?.width ?? 1920) - 80))
     readonly property bool isClipboardMode: root.searchingText.startsWith(Config.options.search.prefix.clipboard)
     readonly property bool showPinnedPane: root.isClipboardMode && ClipboardPins.hasPins
     onShowPinnedPaneChanged: console.log("[SearchWidget] showPinnedPane:", showPinnedPane, "isClipboardMode:", isClipboardMode, "hasPins:", ClipboardPins.hasPins, "count:", ClipboardPins.count)
@@ -271,20 +277,22 @@ Item { // Wrapper
         }
         clip: true
         width: implicitWidth
-        implicitWidth: root.showPinnedPane ? Math.round(root.defaultContentWidth * 1.55) : root.defaultContentWidth
+        implicitWidth: root.showPinnedPane
+            ? Math.round(root.defaultContentWidth * 1.55)
+            : (root.showEmbeddedAppGrid ? root.appGridWidth : root.defaultContentWidth)
         implicitHeight: columnLayout.implicitHeight
         radius: searchBar.height / 2 + searchBar.verticalPadding
         color: Appearance.colors.colBackgroundSurfaceContainer
 
         Behavior on implicitWidth {
             id: searchWidthBehavior
-            enabled: GlobalStates.overviewOpen && root.showResults
+            enabled: GlobalStates.overviewOpen
             animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
         }
 
         Behavior on implicitHeight {
             id: searchHeightBehavior
-            enabled: GlobalStates.overviewOpen && root.showResults
+            enabled: GlobalStates.overviewOpen
             animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
         }
         
@@ -323,15 +331,31 @@ Item { // Wrapper
 
             Rectangle {
                 // Separator
-                visible: root.showResults
+                visible: root.showResults || root.showEmbeddedAppGrid
                 Layout.fillWidth: true
                 height: 1
                 color: Appearance.colors.colOutlineVariant
             }
 
+            Loader {
+                id: embeddedAppGridLoader
+                Layout.fillWidth: true
+                active: root.showEmbeddedAppGrid
+                visible: active
+                sourceComponent: AppGridView {
+                    embedded: true
+                    style: root.appMenuStyle
+                    filterText: root.searchingText.startsWith(root.appPrefix)
+                        ? root.searchingText.slice(root.appPrefix.length)
+                        : root.searchingText
+                    maxPanelWidth: root.appGridWidth
+                    maxPanelHeight: Math.min(480, Math.round((root.QsWindow.window?.screen?.height ?? 1080) * 0.54))
+                }
+            }
+
             RowLayout {
                 id: panesRowLayout
-                visible: root.showResults
+                visible: root.showResults && !root.showEmbeddedAppGrid
                 Layout.fillWidth: true
                 spacing: 8
                 Layout.leftMargin: 4

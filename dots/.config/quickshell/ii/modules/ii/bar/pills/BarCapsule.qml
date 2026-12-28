@@ -111,7 +111,7 @@ Item {
         onClicked: event => {
             if (event.button === Qt.LeftButton) {
                 if (capsuleRoot.isCenter && (Config.options?.bar?.island?.enable ?? false)) {
-                    if (GlobalStates.sidebarLeftOpen) GlobalStates.sidebarLeftOpen = false;
+                    if (GlobalStates.sidebarLeftOpen && !GlobalStates.sidebarLeftPinned) GlobalStates.sidebarLeftOpen = false;
                     if (GlobalStates.sidebarRightOpen) GlobalStates.sidebarRightOpen = false;
                     GlobalStates.islandOpen = !GlobalStates.islandOpen;
                 } else if (capsuleRoot.anchorSide === "left") {
@@ -120,7 +120,7 @@ Item {
                     GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen;
                 } else if (capsuleRoot.anchorSide === "right") {
                     if (GlobalStates.islandOpen) GlobalStates.islandOpen = false;
-                    if (GlobalStates.sidebarLeftOpen) GlobalStates.sidebarLeftOpen = false;
+                    if (GlobalStates.sidebarLeftOpen && !GlobalStates.sidebarLeftPinned) GlobalStates.sidebarLeftOpen = false;
                     GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
                 }
             }
@@ -136,7 +136,7 @@ Item {
         cursorShape: Qt.PointingHandCursor
         onClicked: event => {
             if (event.button === Qt.LeftButton) {
-                if (GlobalStates.sidebarLeftOpen) GlobalStates.sidebarLeftOpen = false;
+                if (GlobalStates.sidebarLeftOpen && !GlobalStates.sidebarLeftPinned) GlobalStates.sidebarLeftOpen = false;
                 if (GlobalStates.sidebarRightOpen) GlobalStates.sidebarRightOpen = false;
                 GlobalStates.islandOpen = !GlobalStates.islandOpen;
             }

@@ -41,11 +41,11 @@ Item {
         z: 0
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
 
-        readonly property bool hasOpenPanels: GlobalStates.sidebarLeftOpen || GlobalStates.sidebarRightOpen || GlobalStates.islandOpen || (GlobalFocusGrab.dismissable.length > 0)
+        readonly property bool hasOpenPanels: (GlobalStates.sidebarLeftOpen && !GlobalStates.sidebarLeftPinned) || GlobalStates.sidebarRightOpen || GlobalStates.islandOpen || (GlobalFocusGrab.dismissable.length > 0)
 
         onPressed: mouse => {
             if (hasOpenPanels) {
-                GlobalStates.sidebarLeftOpen = false;
+                if (!GlobalStates.sidebarLeftPinned) GlobalStates.sidebarLeftOpen = false;
                 GlobalStates.sidebarRightOpen = false;
                 GlobalStates.islandOpen = false;
                 GlobalFocusGrab.dismiss();
@@ -56,7 +56,7 @@ Item {
         }
         onClicked: mouse => {
             if (hasOpenPanels) {
-                GlobalStates.sidebarLeftOpen = false;
+                if (!GlobalStates.sidebarLeftPinned) GlobalStates.sidebarLeftOpen = false;
                 GlobalStates.sidebarRightOpen = false;
                 GlobalStates.islandOpen = false;
                 GlobalFocusGrab.dismiss();
@@ -129,7 +129,7 @@ Item {
         onClicked: event => {
             if (event.button === Qt.LeftButton) {
                 if (GlobalStates.islandOpen) GlobalStates.islandOpen = false;
-                if (GlobalStates.sidebarLeftOpen) GlobalStates.sidebarLeftOpen = false;
+                if (GlobalStates.sidebarLeftOpen && !GlobalStates.sidebarLeftPinned) GlobalStates.sidebarLeftOpen = false;
                 GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
             }
         }
@@ -189,7 +189,7 @@ Item {
         onClicked: event => {
             if (event.button === Qt.LeftButton) {
                 if (GlobalStates.islandOpen) GlobalStates.islandOpen = false;
-                if (GlobalStates.sidebarLeftOpen) GlobalStates.sidebarLeftOpen = false;
+                if (GlobalStates.sidebarLeftOpen && !GlobalStates.sidebarLeftPinned) GlobalStates.sidebarLeftOpen = false;
                 GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
             }
         }

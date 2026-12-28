@@ -12,6 +12,16 @@ Scope { // Scope
     id: root
     property bool detach: false
     property bool pin: false
+    onPinChanged: {
+        GlobalStates.sidebarLeftPinned = root.pin;
+        if (sidebarLoader.item) {
+            if (root.pin) {
+                GlobalFocusGrab.removeDismissable(sidebarLoader.item);
+            } else if (GlobalStates.sidebarLeftOpen) {
+                GlobalFocusGrab.addDismissable(sidebarLoader.item);
+            }
+        }
+    }
     property Component contentComponent: SidebarLeftContent {}
     property Item sidebarContent
 
@@ -156,7 +166,7 @@ Scope { // Scope
             }
 
             exclusionMode: ExclusionMode.Normal
-            exclusiveZone: root.pin ? sidebarWidth : 0
+            exclusiveZone: (root.pin && visible) ? sidebarWidth : 0
             implicitWidth: Math.max(Appearance.sizes.sidebarWidthExtended, sidebarWidth) + Appearance.sizes.elevationMargin
             WlrLayershell.namespace: "quickshell:sidebarLeft"
             // Hyprland 0.49: OnDemand is Exclusive, Exclusive just breaks click-outside-to-close
@@ -174,7 +184,7 @@ Scope { // Scope
             }
 
             onVisibleChanged: {
-                if (visible) {
+                if (visible && !root.pin) {
                     GlobalFocusGrab.addDismissable(panelWindow);
                 } else {
                     GlobalFocusGrab.removeDismissable(panelWindow);
@@ -183,7 +193,7 @@ Scope { // Scope
             Connections {
                 target: GlobalFocusGrab
                 function onDismissed() {
-                    panelWindow.hide();
+                    if (!root.pin) panelWindow.hide();
                 }
             }
 
@@ -211,7 +221,7 @@ Scope { // Scope
 
                 Keys.onPressed: (event) => {
                     if (event.key === Qt.Key_Escape) {
-                        panelWindow.hide();
+                        if (!root.pin) panelWindow.hide();
                     }
                     if (event.modifiers === Qt.ControlModifier) {
                         if (event.key === Qt.Key_O) {

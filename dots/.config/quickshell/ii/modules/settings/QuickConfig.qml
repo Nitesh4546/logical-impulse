@@ -947,6 +947,41 @@ ContentPage {
         }
     }
 
+    ContentSection {
+        icon: "apps"
+        title: Translation.tr("App menu")
+
+        ConfigRow {
+            ContentSubsection {
+                title: Translation.tr("App menu style")
+
+                ConfigSelectionArray {
+                    currentValue: Config.options.search.appMenuStyle ?? "list"
+                    onSelected: newValue => {
+                        Config.options.search.appMenuStyle = newValue;
+                    }
+                    options: [
+                        {
+                            displayName: Translation.tr("List"),
+                            icon: "view_list",
+                            value: "list"
+                        },
+                        {
+                            displayName: Translation.tr("Grid"),
+                            icon: "grid_view",
+                            value: "grid"
+                        },
+                        {
+                            displayName: Translation.tr("Categorized"),
+                            icon: "category",
+                            value: "categorized"
+                        }
+                    ]
+                }
+            }
+        }
+    }
+
     NoticeBox {
         Layout.fillWidth: true
         text: Translation.tr('Not all options are available in this app. You should also check the config file by hitting the "Config file" button on the topleft corner or opening %1 manually.').arg(Directories.shellConfigPath)

@@ -72,6 +72,11 @@ Scope {
         Column {
             id: columnLayout
             visible: GlobalStates.overviewOpen
+            readonly property string appMenuStyle: Config.options?.search?.appMenuStyle ?? "list"
+            readonly property string appPrefix: Config.options?.search?.prefix?.app ?? ">"
+            readonly property bool isAppBrowseMode: (panelWindow.searchingText ?? "").startsWith(appPrefix)
+            readonly property bool showAppGrid: (appMenuStyle === "grid" || appMenuStyle === "categorized") && isAppBrowseMode
+
             anchors {
                 horizontalCenter: parent.horizontalCenter
                 top: parent.top
@@ -87,6 +92,7 @@ Scope {
             SearchWidget {
                 id: searchWidget
                 anchors.horizontalCenter: parent.horizontalCenter
+                suppressResults: columnLayout.showAppGrid
                 Synchronizer on searchingText {
                     property alias source: panelWindow.searchingText
                 }
@@ -96,6 +102,8 @@ Scope {
                 id: overviewLoader
                 anchors.horizontalCenter: parent.horizontalCenter
                 active: GlobalStates.overviewOpen && (Config?.options.overview.enable ?? true)
+                visible: (panelWindow.searchingText == "")
+                height: visible ? implicitHeight : 0
                 sourceComponent: OverviewWidget {
                     screen: panelWindow.screen
                     visible: (panelWindow.searchingText == "")
