@@ -103,15 +103,6 @@ Item {
                 GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen;
             }
         }
-
-        ScrollHint {
-            reveal: leftCornerMouseArea.hovered
-            icon: Hyprsunset.gamma === 100 ? "light_mode" : "wb_twilight"
-            tooltipText: Translation.tr("Scroll to change brightness")
-            side: "left"
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-        }
     }
 
     // Right screen corner click & scroll (horizontal)
@@ -141,15 +132,6 @@ Item {
                 if (GlobalStates.sidebarLeftOpen) GlobalStates.sidebarLeftOpen = false;
                 GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
             }
-        }
-
-        ScrollHint {
-            reveal: rightCornerMouseArea.hovered
-            icon: "volume_up"
-            tooltipText: Translation.tr("Scroll to change volume")
-            side: "right"
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
         }
     }
 
@@ -181,15 +163,6 @@ Item {
                 GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen;
             }
         }
-
-        ScrollHint {
-            reveal: topCornerMouseArea.hovered
-            icon: Hyprsunset.gamma === 100 ? "light_mode" : "wb_twilight"
-            tooltipText: Translation.tr("Scroll to change brightness")
-            side: "left"
-            anchors.top: parent.top
-            anchors.horizontalCenter: parent.horizontalCenter
-        }
     }
 
     // Bottom screen corner click & scroll (vertical)
@@ -220,15 +193,51 @@ Item {
                 GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
             }
         }
+    }
 
-        ScrollHint {
-            reveal: bottomCornerMouseArea.hovered
-            icon: "volume_up"
-            tooltipText: Translation.tr("Scroll to change volume")
-            side: "right"
-            anchors.bottom: parent.bottom
-            anchors.horizontalCenter: parent.horizontalCenter
-        }
+    // Scroll hints rendered above pill capsules (not clipped under z:0 corner mouse areas)
+    ScrollHint {
+        z: 20
+        visible: !pillsContentRoot.vertical
+        reveal: leftCornerMouseArea.hovered
+        icon: Hyprsunset.gamma === 100 ? "light_mode" : "wb_twilight"
+        tooltipText: Translation.tr("Scroll to change brightness")
+        side: "left"
+        anchors.left: parent.left
+        anchors.verticalCenter: parent.verticalCenter
+    }
+
+    ScrollHint {
+        z: 20
+        visible: !pillsContentRoot.vertical
+        reveal: rightCornerMouseArea.hovered
+        icon: "volume_up"
+        tooltipText: Translation.tr("Scroll to change volume")
+        side: "right"
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+    }
+
+    ScrollHint {
+        z: 20
+        visible: pillsContentRoot.vertical
+        reveal: topCornerMouseArea.hovered
+        icon: Hyprsunset.gamma === 100 ? "light_mode" : "wb_twilight"
+        tooltipText: Translation.tr("Scroll to change brightness")
+        side: "left"
+        anchors.top: parent.top
+        anchors.horizontalCenter: parent.horizontalCenter
+    }
+
+    ScrollHint {
+        z: 20
+        visible: pillsContentRoot.vertical
+        reveal: bottomCornerMouseArea.hovered
+        icon: "volume_up"
+        tooltipText: Translation.tr("Scroll to change volume")
+        side: "right"
+        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
     }
 
     // Helper property collecting all capsule mask items for the window compound Region mask

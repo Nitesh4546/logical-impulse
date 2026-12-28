@@ -36,6 +36,17 @@ Item {
                 return true;
             case "nextEvent":
                 return (Config.options?.bar?.nextEvent?.enable ?? true) && (loader.item ? loader.item.hasItem : false);
+            case "pomodoro":
+                return TimerService.pomodoroRunning ||
+                    ((Persistent.states?.timer?.pomodoro?.pausedSecondsLeft ?? 0) > 0 &&
+                     (Persistent.states?.timer?.pomodoro?.phaseDuration ?? 0) > 0);
+            case "stopwatch":
+                return TimerService.stopwatchRunning || TimerService.stopwatchTime > 0;
+            case "timer":
+                return TimerService.pomodoroRunning || TimerService.stopwatchRunning ||
+                    TimerService.stopwatchTime > 0 ||
+                    ((Persistent.states?.timer?.pomodoro?.pausedSecondsLeft ?? 0) > 0 &&
+                     (Persistent.states?.timer?.pomodoro?.phaseDuration ?? 0) > 0);
             default:
                 return true;
         }
@@ -110,6 +121,10 @@ Item {
                 case "clock": return clockComp;
                 case "media": return mediaComp;
                 case "nextEvent": return nextEventComp;
+                case "pomodoro": return pomodoroComp;
+                case "stopwatch": return stopwatchComp;
+                case "timer": return timerComp;
+                case "dot": return dotComp;
                 case "tray": return trayComp;
                 case "privacy": return privacyComp;
                 case "keepAwake": return keepAwakeComp;
@@ -231,6 +246,46 @@ Item {
         NextEventWidget {
             vertical: pillItemRoot.vertical
             visible: Config.options?.bar?.nextEvent?.enable ?? true
+        }
+    }
+
+    Component {
+        id: pomodoroComp
+        TimerIndicator {
+            vertical: pillItemRoot.vertical
+            mode: "pomodoro"
+        }
+    }
+
+    Component {
+        id: stopwatchComp
+        TimerIndicator {
+            vertical: pillItemRoot.vertical
+            mode: "stopwatch"
+        }
+    }
+
+    Component {
+        id: timerComp
+        TimerIndicator {
+            vertical: pillItemRoot.vertical
+            mode: "both"
+        }
+    }
+
+    Component {
+        id: dotComp
+        Item {
+            implicitWidth: pillItemRoot.vertical ? pillItemRoot.buttonSize : 10
+            implicitHeight: pillItemRoot.vertical ? 10 : pillItemRoot.buttonSize
+
+            Rectangle {
+                anchors.centerIn: parent
+                width: 4
+                height: 4
+                radius: 2
+                color: Appearance.colors.colOutline
+            }
         }
     }
 

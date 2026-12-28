@@ -44,7 +44,7 @@ ContentPage {
     }
 
     Loader {
-        visible: Config.options?.bar?.style === "pills"
+        visible: true
         active: visible
         Layout.fillWidth: true
         source: "BarPillsConfig.qml"

@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import QtQuick.Layouts
+import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.functions
@@ -675,6 +676,35 @@ ContentPage {
                             displayName: Translation.tr("Local only"),
                             icon: "sync_saved_locally",
                             value: 2
+                        }
+                    ]
+                }
+            }
+
+            // Learning Paths policy
+            ColumnLayout {
+                ContentSubsectionLabel {
+                    text: Translation.tr("Learning paths")
+                }
+
+                ConfigSelectionArray {
+                    currentValue: Config.options.policies.learningPaths
+                    onSelected: newValue => {
+                        Config.options.policies.learningPaths = newValue;
+                        if (newValue === 0) {
+                            GlobalStates.learningPathsOpen = false;
+                        }
+                    }
+                    options: [
+                        {
+                            displayName: Translation.tr("No"),
+                            icon: "close",
+                            value: 0
+                        },
+                        {
+                            displayName: Translation.tr("Yes"),
+                            icon: "check",
+                            value: 1
                         }
                     ]
                 }

@@ -51,6 +51,6 @@ Scope {
     PanelLoader { extraCondition: Config.options.bar.vertical; component: VerticalBar {} }
     PanelLoader { component: WallpaperSelector {} }
     PanelLoader { component: RotationReset {} }
-    PanelLoader { component: LearningPaths {} }
+    PanelLoader { extraCondition: (Config.options?.policies?.learningPaths ?? 1) !== 0; component: LearningPaths {} }
     PanelLoader { component: LayoutPicker {} }
 }

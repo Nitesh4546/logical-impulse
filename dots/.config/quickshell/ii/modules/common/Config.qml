@@ -115,6 +115,7 @@ Singleton {
             property JsonObject policies: JsonObject {
                 property int ai: 1 // 0: No | 1: Yes | 2: Local
                 property int weeb: 1 // 0: No | 1: Open | 2: Closet
+                property int learningPaths: 1 // 0: No | 1: Yes
             }
 
             property JsonObject ai: JsonObject {
@@ -512,7 +513,13 @@ Singleton {
                     property int key: Appearance.font.pixelSize.smaller
                     property int comment: Appearance.font.pixelSize.smaller
                 }
-                property var extraKeybinds: []
+                property var extraKeybinds: [
+                    {
+                        "modmask": 64,
+                        "key": "Space",
+                        "description": "App: Wispr Flow"
+                    }
+                ]
             }
 
             property JsonObject conflictKiller: JsonObject {
