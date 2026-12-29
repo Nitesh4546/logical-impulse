@@ -24,6 +24,7 @@ Singleton {
         id: pauseFlagView
         path: Qt.resolvedUrl("/tmp/quickshell/usage_paused")
         watchChanges: true
+        printErrors: false
         onLoaded: {
             root.runtimePaused = true;
             root.transitionState();

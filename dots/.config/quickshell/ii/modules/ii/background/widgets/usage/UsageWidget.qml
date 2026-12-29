@@ -204,7 +204,7 @@ AbstractBackgroundWidget {
                     Layout.alignment: Qt.AlignVCenter
                     implicitWidth: todayLabel.implicitWidth + 14
                     implicitHeight: todayLabel.implicitHeight + 6
-                    radius: Appearance.rounding.pill
+                    radius: Appearance.rounding.full
                     color: ColorUtils.applyAlpha(root.roles.accent, 0.12)
 
                     StyledText {
@@ -297,7 +297,7 @@ AbstractBackgroundWidget {
                                         if (val <= 0) return 4;
                                         return Math.max(5, Math.round((val / maxSec) * 26));
                                     }
-                                    radius: Appearance.rounding.pill
+                                    radius: Appearance.rounding.full
                                     color: {
                                         if (modelData.isToday) return root.roles.accent;
                                         if (modelData.totalSec > 0) return ColorUtils.applyAlpha(root.roles.accent, 0.45);
@@ -317,7 +317,7 @@ AbstractBackgroundWidget {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: Appearance.rounding.pill
+                        radius: Appearance.rounding.full
                         color: ColorUtils.applyAlpha(root.roles.accent, 0.15)
                         clip: true
 
@@ -369,7 +369,7 @@ AbstractBackgroundWidget {
                                 Layout.alignment: Qt.AlignVCenter
                                 width: 8
                                 height: 8
-                                radius: Appearance.rounding.pill
+                                radius: Appearance.rounding.full
                                 color: root.colorPalette[index % root.colorPalette.length]
                             }
 
