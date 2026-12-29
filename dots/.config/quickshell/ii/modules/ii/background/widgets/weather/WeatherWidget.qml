@@ -4,6 +4,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import Qt5Compat.GraphicalEffects
 import Quickshell
 import qs
 import qs.modules.common
@@ -102,6 +103,17 @@ AbstractBackgroundWidget {
         clipContent: true
 
         // ---- Sun arc canvas (background) ----
+        Rectangle {
+            id: sunArcMask
+            anchors.fill: parent
+            radius: card.radius
+            color: "black"
+            visible: false
+            layer.enabled: true
+            layer.smooth: true
+            layer.samples: 4
+        }
+
         Canvas {
             id: sunArc
             objectName: "weatherSunArc"
@@ -110,6 +122,12 @@ AbstractBackgroundWidget {
             Behavior on opacity { SpanFade {} }
             visible: opacity > 0
             z: 0
+            layer.enabled: visible
+            layer.smooth: true
+            layer.samples: 4
+            layer.effect: OpacityMask {
+                maskSource: sunArcMask
+            }
 
             readonly property real nightMargin: SunArc.NIGHT_MARGIN
             readonly property real tailFlatten: SunArc.TAIL_FLATTEN
