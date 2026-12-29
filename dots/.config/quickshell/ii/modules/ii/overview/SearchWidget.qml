@@ -64,12 +64,32 @@ Item { // Wrapper
         }
     }
 
+    property bool _readyToAnimate: false
+
+    Timer {
+        id: openAnimReadyTimer
+        interval: 80
+        repeat: false
+        onTriggered: {
+            if (GlobalStates.overviewOpen) {
+                root._readyToAnimate = true;
+            }
+        }
+    }
+
     Connections {
         target: GlobalStates
         function onOverviewOpenChanged() {
             root.activePane = "left";
             if (root.pinnedListViewRef)
                 root.pinnedListViewRef.currentIndex = -1;
+            if (GlobalStates.overviewOpen) {
+                root._readyToAnimate = false;
+                openAnimReadyTimer.restart();
+            } else {
+                openAnimReadyTimer.stop();
+                root._readyToAnimate = false;
+            }
         }
     }
 
@@ -286,13 +306,13 @@ Item { // Wrapper
 
         Behavior on implicitWidth {
             id: searchWidthBehavior
-            enabled: GlobalStates.overviewOpen
+            enabled: root._readyToAnimate
             animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
         }
 
         Behavior on implicitHeight {
             id: searchHeightBehavior
-            enabled: GlobalStates.overviewOpen
+            enabled: root._readyToAnimate
             animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
         }
         
