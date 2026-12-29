@@ -17,6 +17,7 @@ Singleton {
     property var filePath: Directories.todoPath
     property var metaFilePath: FileUtils.trimFileProtocol(`${Directories.state}/user/todo_meta.json`)
     property var _metaCache: ({})
+    property var _localDoneOverrides: ({})
     property real _lastWriteMs: 0
     property var list: []
     property var firedReminders: ({})
@@ -116,7 +117,14 @@ Singleton {
                 : ((meta && meta.reminder !== undefined && meta.reminder !== null && parseInt(meta.reminder) >= 0)
                     ? parseInt(meta.reminder)
                     : ((t.reminder !== undefined && t.reminder !== null) ? parseInt(t.reminder) : -1));
+            const doneOverride = (t.googleId && root._localDoneOverrides[String(t.googleId)])
+                || (t.id && root._localDoneOverrides[String(t.id)])
+                || (local && local.googleId && root._localDoneOverrides[String(local.googleId)])
+                || (local && local.id && root._localDoneOverrides[String(local.id)])
+                || null;
+            const useDoneOverride = doneOverride && (Date.now() - doneOverride.at < 60000);
             return Object.assign({}, t, {
+                "done": useDoneOverride ? !!doneOverride.done : !!t.done,
                 "priority": resolvedPri,
                 "reminder": localRem
             });
@@ -280,7 +288,7 @@ Singleton {
             list[index].content = trimmed;
             const taskId = list[index].id;
             root.list = list.slice(0);
-            todoFileView.setText(JSON.stringify(root.list));
+            root._writeTodoFile();
             if (taskId) {
                 const t = root.getTaskById(taskId);
                 GoogleSync.enqueueCrudOp("tasks", "update", taskId, t, t?.googleId ?? "");
@@ -312,30 +320,43 @@ Singleton {
         }
     }
 
+    function _recordDoneOverride(task, doneVal) {
+        if (!task) return;
+        const next = Object.assign({}, root._localDoneOverrides);
+        const entry = { "done": !!doneVal, "at": Date.now() };
+        if (task.id) next[String(task.id)] = entry;
+        if (task.googleId) next[String(task.googleId)] = entry;
+        root._localDoneOverrides = next;
+    }
+
     function markDone(index) {
         if (index >= 0 && index < list.length) {
-            list[index].done = true
-            const taskId = list[index].id;
+            const next = list.slice(0);
+            const updated = Object.assign({}, next[index], { "done": true });
+            next[index] = updated;
+            const taskId = updated.id;
+            root._recordDoneOverride(updated, true);
             // Reassign to trigger onListChanged
-            root.list = list.slice(0)
-            todoFileView.setText(JSON.stringify(root.list))
+            root.list = next;
+            root._writeTodoFile();
             if (taskId) {
-                const t = root.getTaskById(taskId);
-                GoogleSync.enqueueCrudOp("tasks", "update", taskId, t, t?.googleId ?? "");
+                GoogleSync.enqueueCrudOp("tasks", "update", taskId, updated, updated.googleId ?? "");
             }
         }
     }
 
     function markUnfinished(index) {
         if (index >= 0 && index < list.length) {
-            list[index].done = false
-            const taskId = list[index].id;
+            const next = list.slice(0);
+            const updated = Object.assign({}, next[index], { "done": false });
+            next[index] = updated;
+            const taskId = updated.id;
+            root._recordDoneOverride(updated, false);
             // Reassign to trigger onListChanged
-            root.list = list.slice(0)
-            todoFileView.setText(JSON.stringify(root.list))
+            root.list = next;
+            root._writeTodoFile();
             if (taskId) {
-                const t = root.getTaskById(taskId);
-                GoogleSync.enqueueCrudOp("tasks", "update", taskId, t, t?.googleId ?? "");
+                GoogleSync.enqueueCrudOp("tasks", "update", taskId, updated, updated.googleId ?? "");
             }
         }
     }
@@ -346,7 +367,7 @@ Singleton {
             list.splice(index, 1)
             // Reassign to trigger onListChanged
             root.list = list.slice(0)
-            todoFileView.setText(JSON.stringify(root.list))
+            root._writeTodoFile()
             if (removed && removed.googleId) {
                 GoogleSync.enqueueCrudOp("tasks", "delete", removed.id || "", removed, removed.googleId);
             }
