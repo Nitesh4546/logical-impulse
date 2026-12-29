@@ -104,22 +104,22 @@ AbstractBackgroundWidget {
 
     readonly property var palettes: [
         {
-            tint: Appearance.colors.colPrimaryContainer,
+            tint: Appearance.colors.colLayer1Base,
             accent: Appearance.colors.colPrimary,
             onAccent: Appearance.colors.colOnPrimary,
-            onContainer: Appearance.colors.colOnPrimaryContainer
+            onContainer: Appearance.colors.colOnLayer1
         },
         {
-            tint: Appearance.colors.colSecondaryContainer,
+            tint: Appearance.colors.colLayer1Base,
             accent: Appearance.colors.colSecondary,
             onAccent: Appearance.colors.colOnSecondary,
-            onContainer: Appearance.colors.colOnSecondaryContainer
+            onContainer: Appearance.colors.colOnLayer1
         },
         {
-            tint: Appearance.colors.colTertiaryContainer,
+            tint: Appearance.colors.colLayer1Base,
             accent: Appearance.colors.colTertiary,
             onAccent: Appearance.colors.colOnTertiary,
-            onContainer: Appearance.colors.colOnTertiaryContainer
+            onContainer: Appearance.colors.colOnLayer1
         }
     ]
 
@@ -292,7 +292,7 @@ AbstractBackgroundWidget {
                         ShapePath {
                             strokeWidth: 0
                             strokeColor: "transparent"
-                            fillColor: card.roles.tint
+                            fillColor: ColorUtils.applyAlpha(card.roles.accent, 0.35)
                             startX: 0
                             startY: 0
 
