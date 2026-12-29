@@ -194,6 +194,68 @@ Rectangle {
                 font.family: Appearance.font.family.monospace
                 color: ColorUtils.applyAlpha(Appearance.colors.colOnLayer1, 0.72)
             }
+
+            // Clickable resource storage location
+            Rectangle {
+                id: locationPill
+                readonly property string fullPath: String(root.pathData.storagePath ?? "")
+                readonly property string displayPath: {
+                    if (!fullPath) return "";
+                    const home = (Directories.home ?? "").replace(/^file:\/\//, "");
+                    return (home && fullPath.startsWith(home)) ? ("~" + fullPath.slice(home.length)) : fullPath;
+                }
+                visible: fullPath.length > 0
+                Layout.fillWidth: true
+                implicitHeight: locRow.implicitHeight + 6
+                radius: 8
+                color: locMouse.containsMouse
+                    ? ColorUtils.applyAlpha(Appearance.colors.colOnLayer1, 0.08)
+                    : "transparent"
+
+                RowLayout {
+                    id: locRow
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        verticalCenter: parent.verticalCenter
+                        leftMargin: 4
+                        rightMargin: 4
+                    }
+                    spacing: 5
+
+                    MaterialSymbol {
+                        text: "folder_open"
+                        iconSize: 14
+                        color: Appearance.colors.colSubtext
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: locationPill.displayPath
+                        font.pixelSize: 11
+                        font.family: Appearance.font.family.monospace
+                        color: Appearance.colors.colSubtext
+                        elide: Text.ElideMiddle
+                    }
+                }
+
+                MouseArea {
+                    id: locMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (locationPill.fullPath) {
+                            Qt.openUrlExternally("file://" + locationPill.fullPath);
+                        }
+                    }
+                }
+
+                StyledToolTip {
+                    visible: locMouse.containsMouse
+                    text: `${locationPill.fullPath}\n${Translation.tr("Click to open folder")}`
+                }
+            }
         }
 
         // Actions row (or inline remove confirmation)
