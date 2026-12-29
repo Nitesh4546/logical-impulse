@@ -24,11 +24,15 @@ Item { // Bar content region
         : effectivePillWidth
     width: implicitWidth
 
-    PillsBarContent {
-        id: pillsContent
+    Loader {
+        id: pillsContentLoader
         anchors.fill: parent
-        vertical: true
-        visible: Config.options.bar.style === "pills"
+        active: Config.options.bar.style === "pills"
+        visible: active
+        sourceComponent: PillsBarContent {
+            anchors.fill: parent
+            vertical: true
+        }
     }
 
     component HorizontalBarSeparator: Rectangle {

@@ -31,7 +31,7 @@ Item { // Bar content region
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
     property real useShortenedForm: (Appearance.sizes.barHellaShortenScreenWidthThreshold >= screen?.width) ? 2 : (Appearance.sizes.barShortenScreenWidthThreshold >= screen?.width) ? 1 : 0
     readonly property int centerSideModuleWidth: (useShortenedForm == 2) ? Appearance.sizes.barCenterSideModuleWidthHellaShortened : (useShortenedForm == 1) ? Appearance.sizes.barCenterSideModuleWidthShortened : Appearance.sizes.barCenterSideModuleWidth
-    property alias pillsContent: pillsContent
+    readonly property var pillsContent: pillsContentLoader.item
 
     component VerticalBarSeparator: Rectangle {
         Layout.topMargin: Appearance.sizes.baseBarHeight / 3
@@ -41,10 +41,14 @@ Item { // Bar content region
         color: Appearance.colors.colOutlineVariant
     }
 
-    PillsBarContent {
-        id: pillsContent
+    Loader {
+        id: pillsContentLoader
         anchors.fill: parent
-        visible: Config.options.bar.style === "pills"
+        active: Config.options.bar.style === "pills"
+        visible: active
+        sourceComponent: PillsBarContent {
+            anchors.fill: parent
+        }
     }
 
     // Background shadow
@@ -157,7 +161,7 @@ Item { // Bar content region
             spacing: Config.options?.bar?.pills?.gap ?? 8
 
             Repeater {
-                model: root.defaultLeftCapsules
+                model: root.useDynamicDefaultBar ? root.defaultLeftCapsules : []
                 delegate: RowLayout {
                     required property var modelData
                     spacing: 6
@@ -181,7 +185,7 @@ Item { // Bar content region
             spacing: Config.options?.bar?.pills?.gap ?? 8
 
             Repeater {
-                model: root.defaultCenterCapsules
+                model: root.useDynamicDefaultBar ? root.defaultCenterCapsules : []
                 delegate: RowLayout {
                     required property var modelData
                     spacing: 6
@@ -206,7 +210,7 @@ Item { // Bar content region
             spacing: Config.options?.bar?.pills?.gap ?? 8
 
             Repeater {
-                model: root.defaultRightCapsules
+                model: root.useDynamicDefaultBar ? root.defaultRightCapsules : []
                 delegate: RowLayout {
                     required property var modelData
                     spacing: 6
