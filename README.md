@@ -21,6 +21,9 @@ Built on [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) with a pi
   <a href="https://quickshell.outfoxxed.me/">
     <img src="https://img.shields.io/badge/Quickshell-ii-bb9af7?style=for-the-badge&logo=qt&logoColor=white&labelColor=1a1b26" alt="Quickshell ii" />
   </a>
+  <a href="https://github.com/Nitesh4546/logical-impulse/wiki">
+    <img src="https://img.shields.io/badge/Docs-Wiki-e0af68?style=for-the-badge&logo=bookstack&logoColor=white&labelColor=1a1b26" alt="Documentation Wiki" />
+  </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/github/license/Nitesh4546/logical-impulse?style=for-the-badge&color=9ece6a&labelColor=1a1b26" alt="License" />
   </a>
@@ -34,6 +37,7 @@ Built on [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) with a pi
   <a href="#-keybinds">Keybinds</a> •
   <a href="#-repository-structure">Structure</a> •
   <a href="#-customization">Customization</a> •
+  <a href="https://github.com/Nitesh4546/logical-impulse/wiki">Wiki</a> •
   <a href="#-credits">Credits</a>
 </p>
 
