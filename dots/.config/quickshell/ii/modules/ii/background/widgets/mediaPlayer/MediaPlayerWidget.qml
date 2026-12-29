@@ -92,7 +92,6 @@ AbstractBackgroundWidget {
                     visible: false
                     layer.enabled: true
                     layer.smooth: true
-                    layer.samples: 4
                 }
 
                 Item {
@@ -229,7 +228,6 @@ AbstractBackgroundWidget {
                         visible: false
                         layer.enabled: true
                         layer.smooth: true
-                        layer.samples: 4
                     }
 
                     Image {
