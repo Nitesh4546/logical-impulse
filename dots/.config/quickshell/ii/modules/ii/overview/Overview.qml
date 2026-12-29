@@ -27,10 +27,6 @@ Scope {
         WlrLayershell.keyboardFocus: GlobalStates.overviewOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         color: "transparent"
 
-        mask: Region {
-            item: GlobalStates.overviewOpen ? columnLayout : null
-        }
-
         anchors {
             top: true
             bottom: true
@@ -44,21 +40,12 @@ Scope {
                 if (!GlobalStates.overviewOpen) {
                     searchWidget.disableExpandAnimation();
                     overviewScope.dontAutoCancelSearch = false;
-                    GlobalFocusGrab.dismiss();
                     GlobalStates.overviewShowFull = false;
                 } else {
                     if (!overviewScope.dontAutoCancelSearch) {
                         searchWidget.cancelSearch();
                     }
-                    GlobalFocusGrab.addDismissable(panelWindow);
                 }
-            }
-        }
-
-        Connections {
-            target: GlobalFocusGrab
-            function onDismissed() {
-                GlobalStates.overviewOpen = false;
             }
         }
         implicitWidth: columnLayout.implicitWidth
@@ -69,8 +56,19 @@ Scope {
             searchWidget.focusFirstItem();
         }
 
+        MouseArea {
+            anchors.fill: parent
+            z: 0
+            enabled: GlobalStates.overviewOpen
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+            onPressed: {
+                GlobalStates.overviewOpen = false;
+            }
+        }
+
         Column {
             id: columnLayout
+            z: 1
             visible: GlobalStates.overviewOpen
             readonly property string appMenuStyle: Config.options?.search?.appMenuStyle ?? "list"
             readonly property string appPrefix: Config.options?.search?.prefix?.app ?? ">"
