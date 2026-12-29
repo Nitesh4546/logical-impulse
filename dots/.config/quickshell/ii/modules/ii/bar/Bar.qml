@@ -107,6 +107,7 @@ Scope {
                                 barRoot.keepOpenOnHover = true;
                             }
                             barRoot.superShow = false;
+                            barRoot.activeWindowShowHold = false;
                         }
                     }
                 }
@@ -114,7 +115,39 @@ Scope {
                 property bool keepOpenOnHover: false
                 property bool specialWorkspaceOpen: false
                 property bool activeWindowTouchesBar: true
-                property bool mustShow: (barRoot.effectiveHoverReveal && hoverRegion.containsMouse) || superShow || keepOpenOnHover || (TrayService.openMenuCount > 0) || (GlobalStates.openBarPopupCount > 0) || isActiveWorkspaceEmpty || specialWorkspaceOpen || (barRoot.effectiveAutoHide && !barRoot.isFullscreen && !barRoot.activeWindowTouchesBar)
+                property bool activeWindowShowHold: false
+                property bool mustShow: (barRoot.effectiveHoverReveal && hoverRegion.containsMouse) || superShow || keepOpenOnHover || (TrayService.openMenuCount > 0) || (GlobalStates.openBarPopupCount > 0) || isActiveWorkspaceEmpty || specialWorkspaceOpen || (barRoot.effectiveAutoHide && !barRoot.isFullscreen && (!barRoot.activeWindowTouchesBar || barRoot.activeWindowShowHold))
+
+                onActiveWindowTouchesBarChanged: {
+                    if (!barRoot.effectiveAutoHide || barRoot.isFullscreen) {
+                        barShowGraceTimer.stop();
+                        barRoot.activeWindowShowHold = false;
+                        return;
+                    }
+                    if (!barRoot.activeWindowTouchesBar) {
+                        barShowGraceTimer.stop();
+                        barRoot.activeWindowShowHold = true;
+                    } else if (barRoot.activeWindowShowHold) {
+                        // Grace period so if the user rushes the mouse to the bar, it stays visible and latches on hover
+                        barShowGraceTimer.restart();
+                    }
+                }
+
+                Timer {
+                    id: barShowGraceTimer
+                    interval: 450
+                    repeat: false
+                    onTriggered: {
+                        if (hoverRegion.containsMouse) {
+                            barRoot.keepOpenOnHover = true;
+                            barRoot.activeWindowShowHold = false;
+                        } else {
+                            // Double-check physical cursor position before hiding
+                            checkCursorInBarProc.running = false;
+                            checkCursorInBarProc.running = true;
+                        }
+                    }
+                }
 
                 function scheduleActiveWindowCheck() {
                     if (!barRoot.effectiveAutoHide) {
@@ -307,7 +340,7 @@ Scope {
 
                 MouseArea  {
                     id: hoverRegion
-                    hoverEnabled: barRoot.effectiveHoverReveal || barRoot.superShow || barRoot.keepOpenOnHover
+                    hoverEnabled: barRoot.effectiveHoverReveal || barRoot.superShow || barRoot.keepOpenOnHover || barRoot.activeWindowShowHold
                     onContainsMouseChanged: {
                         if (!containsMouse && barRoot.keepOpenOnHover) {
                             barRoot.keepOpenOnHover = false;
