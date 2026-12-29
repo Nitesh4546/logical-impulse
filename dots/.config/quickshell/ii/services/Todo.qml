@@ -15,9 +15,44 @@ import QtQuick
 Singleton {
     id: root
     property var filePath: Directories.todoPath
+    property var metaFilePath: FileUtils.trimFileProtocol(`${Directories.state}/user/todo_meta.json`)
+    property var _metaCache: ({})
+    property real _lastWriteMs: 0
     property var list: []
     property var firedReminders: ({})
     property bool isLoaded: false
+
+    function _saveMetaForTask(task, priorityOverride, reminderOverride) {
+        if (!task) return;
+        const pri = priorityOverride !== undefined && priorityOverride !== null
+            ? Math.max(0, Math.min(3, parseInt(priorityOverride) || 0))
+            : Math.max(0, Math.min(3, parseInt(task.priority) || 0));
+        const rem = reminderOverride !== undefined && reminderOverride !== null
+            ? parseInt(reminderOverride)
+            : ((task.reminder !== undefined && task.reminder !== null) ? parseInt(task.reminder) : -1);
+        const nextMeta = Object.assign({}, root._metaCache);
+        const entry = { "priority": pri, "reminder": isNaN(rem) ? -1 : rem };
+        if (task.id) nextMeta[String(task.id)] = entry;
+        if (task.googleId) nextMeta[String(task.googleId)] = entry;
+        root._metaCache = nextMeta;
+        todoMetaFileView.setText(JSON.stringify(root._metaCache));
+    }
+
+    function _getMetaForTask(task) {
+        if (!task) return null;
+        if (task.googleId && root._metaCache[String(task.googleId)]) {
+            return root._metaCache[String(task.googleId)];
+        }
+        if (task.id && root._metaCache[String(task.id)]) {
+            return root._metaCache[String(task.id)];
+        }
+        return null;
+    }
+
+    function _writeTodoFile() {
+        root._lastWriteMs = Date.now();
+        todoFileView.setText(JSON.stringify(root.list));
+    }
 
     readonly property var priorityColors: ({
         0: "transparent",
@@ -70,18 +105,24 @@ Singleton {
         const merged = tasks.map(function(t) {
             if (!t) return t;
             const local = (t.id && byId[t.id]) || (t.googleId && byGoogleId[t.googleId]) || null;
-            if (!local) return t;
-            const localPri = Math.max(0, Math.min(3, parseInt(local.priority) || 0));
-            const keepReminder = (local.reminder !== undefined && local.reminder !== null && parseInt(local.reminder) >= 0)
+            const meta = root._getMetaForTask(t) || (local ? root._getMetaForTask(local) : null);
+            const hasMetaPri = meta && meta.priority !== undefined && meta.priority !== null;
+            const localPri = local
+                ? Math.max(0, Math.min(3, parseInt(local.priority) || 0))
+                : (hasMetaPri ? Math.max(0, Math.min(3, parseInt(meta.priority) || 0)) : Math.max(0, Math.min(3, parseInt(t.priority) || 0)));
+            const resolvedPri = (localPri > 0) ? localPri : (hasMetaPri ? Math.max(0, Math.min(3, parseInt(meta.priority) || 0)) : 0);
+            const localRem = (local && local.reminder !== undefined && local.reminder !== null && parseInt(local.reminder) >= 0)
                 ? parseInt(local.reminder)
-                : ((t.reminder !== undefined && t.reminder !== null) ? parseInt(t.reminder) : -1);
+                : ((meta && meta.reminder !== undefined && meta.reminder !== null && parseInt(meta.reminder) >= 0)
+                    ? parseInt(meta.reminder)
+                    : ((t.reminder !== undefined && t.reminder !== null) ? parseInt(t.reminder) : -1));
             return Object.assign({}, t, {
-                "priority": localPri,
-                "reminder": keepReminder
+                "priority": resolvedPri,
+                "reminder": localRem
             });
         });
         root.list = merged;
-        todoFileView.setText(JSON.stringify(root.list));
+        root._writeTodoFile();
     }
 
     function attachGoogleId(localId, googleId) {
@@ -90,11 +131,13 @@ Singleton {
         root.list = root.list.map(function(t) {
             if (t.id === localId && t.googleId !== googleId) {
                 changed = true;
-                return Object.assign({}, t, { "googleId": googleId });
+                const updated = Object.assign({}, t, { "googleId": googleId });
+                root._saveMetaForTask(updated);
+                return updated;
             }
             return t;
         });
-        if (changed) todoFileView.setText(JSON.stringify(root.list));
+        if (changed) root._writeTodoFile();
     }
 
     function clearSyncedTasks() {
@@ -184,7 +227,8 @@ Singleton {
         list.push(item)
         // Reassign to trigger onListChanged
         root.list = list.slice(0)
-        todoFileView.setText(JSON.stringify(root.list))
+        root._saveMetaForTask(item)
+        root._writeTodoFile()
         GoogleSync.enqueueCrudOp("tasks", "add", item.id, item, "");
     }
 
@@ -207,9 +251,11 @@ Singleton {
             if (isNaN(p)) p = 0;
             const clamped = Math.max(0, Math.min(3, p));
             const next = list.slice(0);
-            next[index] = Object.assign({}, next[index], { "priority": clamped });
+            const updated = Object.assign({}, next[index], { "priority": clamped });
+            next[index] = updated;
             root.list = next;
-            todoFileView.setText(JSON.stringify(root.list));
+            root._saveMetaForTask(updated, clamped);
+            root._writeTodoFile();
         }
     }
 
@@ -218,8 +264,9 @@ Singleton {
             list[index].due = due || "";
             list[index].reminder = (reminder !== undefined && reminder !== null) ? parseInt(reminder) : -1;
             const taskId = list[index].id;
+            root._saveMetaForTask(list[index], undefined, list[index].reminder);
             root.list = list.slice(0);
-            todoFileView.setText(JSON.stringify(root.list));
+            root._writeTodoFile();
             if (taskId) {
                 const t = root.getTaskById(taskId);
                 GoogleSync.enqueueCrudOp("tasks", "update", taskId, t, t?.googleId ?? "");
@@ -256,7 +303,8 @@ Singleton {
             next[index] = updated;
             const taskId = updated.id;
             root.list = next;
-            todoFileView.setText(JSON.stringify(root.list));
+            root._saveMetaForTask(updated);
+            root._writeTodoFile();
             if (taskId) {
                 const t = root.getTaskById(taskId);
                 GoogleSync.enqueueCrudOp("tasks", "update", taskId, t, t?.googleId ?? "");
@@ -400,10 +448,59 @@ Singleton {
     }
 
     FileView {
+        id: todoMetaFileView
+        path: Qt.resolvedUrl(root.metaFilePath)
+        watchChanges: false
+        onLoaded: {
+            try {
+                const raw = todoMetaFileView.text();
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+                    root._metaCache = parsed;
+                    // Re-apply saved priority/reminder onto already-loaded tasks if any were reset to 0
+                    if (root.list && root.list.length > 0) {
+                        let changed = false;
+                        const restored = root.list.map(function(t) {
+                            const meta = root._getMetaForTask(t);
+                            if (!meta) return t;
+                            const mp = Math.max(0, Math.min(3, parseInt(meta.priority) || 0));
+                            const mr = (meta.reminder !== undefined && meta.reminder !== null) ? parseInt(meta.reminder) : -1;
+                            const tp = Math.max(0, Math.min(3, parseInt(t.priority) || 0));
+                            const tr = (t.reminder !== undefined && t.reminder !== null) ? parseInt(t.reminder) : -1;
+                            if (tp === 0 && mp > 0 || (tr < 0 && mr >= 0)) {
+                                changed = true;
+                                return Object.assign({}, t, {
+                                    "priority": (tp === 0 && mp > 0) ? mp : tp,
+                                    "reminder": (tr < 0 && mr >= 0) ? mr : tr
+                                });
+                            }
+                            return t;
+                        });
+                        if (changed) {
+                            root.list = restored;
+                            root._writeTodoFile();
+                        }
+                    }
+                }
+            } catch (e) {
+                console.warn("[To Do] Error parsing meta file: " + e);
+            }
+        }
+        onLoadFailed: (error) => {
+            if (error == FileViewError.FileNotFound) {
+                todoMetaFileView.setText("{}");
+            }
+        }
+    }
+
+    FileView {
         id: todoFileView
         path: Qt.resolvedUrl(root.filePath)
         watchChanges: true
-        onFileChanged: root.refresh()
+        onFileChanged: {
+            if (Date.now() - root._lastWriteMs < 500) return;
+            root.refresh();
+        }
         onLoaded: {
             try {
                 const fileContents = todoFileView.text();
@@ -431,12 +528,25 @@ Singleton {
                     } else {
                         task.priority = Math.max(0, Math.min(3, parseInt(task.priority) || 0));
                     }
+                    const meta = root._getMetaForTask(task);
+                    if (meta) {
+                        const mp = Math.max(0, Math.min(3, parseInt(meta.priority) || 0));
+                        const mr = (meta.reminder !== undefined && meta.reminder !== null) ? parseInt(meta.reminder) : -1;
+                        if (task.priority === 0 && mp > 0) {
+                            task.priority = mp;
+                            needsMigration = true;
+                        }
+                        if (task.reminder < 0 && mr >= 0) {
+                            task.reminder = mr;
+                            needsMigration = true;
+                        }
+                    }
                     return task;
                 });
                 root.list = migratedList;
                 if (needsMigration) {
-                    console.log("[To Do] Backfilled missing fields on old tasks");
-                    todoFileView.setText(JSON.stringify(root.list));
+                    console.log("[To Do] Restored/backfilled task fields");
+                    root._writeTodoFile();
                 }
                 console.log("[To Do] File loaded");
                 root.isLoaded = true;
