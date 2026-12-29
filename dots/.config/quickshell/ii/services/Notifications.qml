@@ -2,6 +2,7 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 import qs.modules.common
+import qs.modules.common.functions
 import qs
 import QtQuick
 import Quickshell
@@ -77,7 +78,7 @@ Singleton {
     property int unread: 0
     property var filePath: Directories.notificationsPath
     property list<Notif> list: []
-    property var popupList: list.filter((notif) => notif.popup);
+    property var popupList: list.filter((notif) => notif && notif.popup);
     property bool popupInhibited: (GlobalStates?.sidebarRightOpen ?? false) || silent
     property var latestTimeForApp: ({})
     Component {
@@ -96,13 +97,14 @@ Singleton {
     onListChanged: {
         // Update latest time for each app
         root.list.forEach((notif) => {
+            if (!notif) return;
             if (!root.latestTimeForApp[notif.appName] || notif.time > root.latestTimeForApp[notif.appName]) {
                 root.latestTimeForApp[notif.appName] = Math.max(root.latestTimeForApp[notif.appName] || 0, notif.time);
             }
         });
         // Remove apps that no longer have notifications
         Object.keys(root.latestTimeForApp).forEach((appName) => {
-            if (!root.list.some((notif) => notif.appName === appName)) {
+            if (!root.list.some((notif) => notif && notif.appName === appName)) {
                 delete root.latestTimeForApp[appName];
             }
         });
@@ -118,6 +120,7 @@ Singleton {
     function groupsForList(list) {
         const groups = {};
         list.forEach((notif) => {
+            if (!notif) return;
             if (!groups[notif.appName]) {
                 groups[notif.appName] = {
                     appName: notif.appName,
@@ -297,7 +300,7 @@ Singleton {
                 // Find largest notificationId
                 let maxId = 0;
                 root.list.forEach((notif) => {
-                    maxId = Math.max(maxId, notif.notificationId);
+                    if (notif) maxId = Math.max(maxId, notif.notificationId);
                 });
 
                 console.log("[Notifications] File loaded");

@@ -236,12 +236,12 @@ Singleton {
     }
 
     Connections { // Per-device volume tracking & protection against sudden volume changes
-        target: sink?.audio ?? null
+        target: root.sink?.audio ?? null
         property bool lastReady: false
         property real lastVolume: 0
         function onVolumeChanged() {
-            if (!sink || !sink.audio) return;
-            const newVolume = sink.audio.volume;
+            if (!root.sink || !root.sink.audio) return;
+            const newVolume = root.sink.audio.volume;
             // when resuming from suspend, we should not write volume to avoid pipewire volume reset issues
             if (isNaN(newVolume) || newVolume === undefined || newVolume === null) {
                 lastReady = false;

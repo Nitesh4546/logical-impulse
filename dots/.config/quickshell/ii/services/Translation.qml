@@ -120,6 +120,7 @@ Singleton {
         required property string translationsDir
         property string languageCode: root.languageCode
         signal contentLoaded(var data)
+        printErrors: false
 
         function reread() { // Proper reload in case the file was incorrect before
             translationReader.path = "";
