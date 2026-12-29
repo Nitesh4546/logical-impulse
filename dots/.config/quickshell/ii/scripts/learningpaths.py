@@ -571,6 +571,7 @@ def build_path_status(path_id: str, meta: dict) -> dict:
         "url": f"http://127.0.0.1:{port}/{meta.get('entry', 'index.html').lstrip('/')}",
         "running": running,
         "iconPath": icon_path,
+        "storagePath": str(target_root),
         "summary": summary,
     }
 

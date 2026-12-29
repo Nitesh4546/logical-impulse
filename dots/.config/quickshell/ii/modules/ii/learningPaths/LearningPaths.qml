@@ -222,7 +222,8 @@ Scope {
             if (exitCode === 0 && parsed && parsed.ok) {
                 const okMsg = parsed.message || Translation.tr("Done");
                 root.showBanner(okMsg, false);
-                Quickshell.execDetached(["notify-send", "-a", "Learning Paths", "-i", "school", Translation.tr("Learning Paths"), okMsg]);
+                const iconPath = FileUtils.trimFileProtocol(Quickshell.shellPath("assets/icons/learning-paths.svg"));
+                Quickshell.execDetached(["notify-send", "-a", "Learning Paths", "-i", iconPath, Translation.tr("Learning Paths"), okMsg]);
                 root.confirmingRemoveId = "";
             } else {
                 const msg = (parsed && parsed.message) ? parsed.message : (errRaw || raw || Translation.tr("Command failed (exit %1)").arg(exitCode));
