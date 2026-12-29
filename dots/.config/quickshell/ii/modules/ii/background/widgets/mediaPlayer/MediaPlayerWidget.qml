@@ -63,6 +63,7 @@ AbstractBackgroundWidget {
     // 1x1 hover choreography
     HoverHandler { id: cardHover }
     readonly property bool tinyHover: cardHover.hovered
+    readonly property bool hideLargeControls: (root.spanName === "3x2" || root.spanName === "2x1") && !root.tinyHover
     readonly property real tinyDrop: root.spanName === "1x1" && !root.tinyHover ? 22 : 0
 
     // Shared card background
@@ -71,9 +72,64 @@ AbstractBackgroundWidget {
         anchors.fill: parent
         clipContent: true
 
+        // 3x2 & 2x1: Darkened rounded album art background
+        Loader {
+            id: largeArtBg
+            readonly property bool wanted: (root.spanName === "3x2" || root.spanName === "2x1") && root.artUrl !== ""
+            active: wanted || opacity > 0.01
+            opacity: wanted ? 1 : 0
+            Behavior on opacity { SpanFade {} }
+            anchors.fill: parent
+            z: 0
+            sourceComponent: Item {
+                anchors.fill: parent
+
+                Rectangle {
+                    id: largeArtMask
+                    anchors.fill: parent
+                    radius: bgCard.radius
+                    color: "black"
+                    visible: false
+                    layer.enabled: true
+                    layer.smooth: true
+                    layer.samples: 4
+                }
+
+                Item {
+                    anchors.fill: parent
+                    layer.enabled: true
+                    layer.smooth: true
+                    layer.samples: 4
+                    layer.effect: OpacityMask {
+                        maskSource: largeArtMask
+                    }
+
+                    Image {
+                        anchors.fill: parent
+                        source: root.artUrl
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: true
+                        smooth: true
+                        mipmap: true
+                        sourceSize.width: Math.max(320, Math.ceil(width * 2))
+                        sourceSize.height: Math.max(220, Math.ceil(height * 2))
+                    }
+
+                    // Subtle scrim at rest; darkens smoothly on hover for maximum readability
+                    Rectangle {
+                        anchors.fill: parent
+                        color: Qt.rgba(0, 0, 0, root.tinyHover ? 0.55 : 0.18)
+                        Behavior on color { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    }
+                }
+            }
+        }
+
         // 3x2: Title and artist
         Loader {
             id: largeExtras
+            z: 1
             objectName: "largeExtras"
             readonly property bool wanted: root.spanName === "3x2"
             active: wanted || opacity > 0.01
@@ -97,7 +153,7 @@ AbstractBackgroundWidget {
                         text: Functions.StringUtils.cleanMusicTitle(root.mprisSource.trackTitle) || "No Music Playing"
                         font.pixelSize: Appearance.font.pixelSize.normal
                         font.weight: Font.DemiBold
-                        color: Appearance.colors.colPrimary
+                        color: root.artUrl !== "" ? "#ffffff" : Appearance.colors.colPrimary
                         elide: Text.ElideRight
                     }
 
@@ -117,7 +173,7 @@ AbstractBackgroundWidget {
                         }
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         font.weight: Font.DemiBold
-                        color: Functions.ColorUtils.applyAlpha(Appearance.colors.colPrimary, 0.75)
+                        color: root.artUrl !== "" ? Qt.rgba(1, 1, 1, 0.82) : Functions.ColorUtils.applyAlpha(Appearance.colors.colPrimary, 0.75)
                         elide: Text.ElideRight
                     }
 
@@ -215,7 +271,9 @@ AbstractBackgroundWidget {
             role: "prev"
             span: root.spanName
             isPlaying: root.mprisSource ? root.mprisSource.isPlaying : false
-            visible: root.transport !== null
+            opacity: root.hideLargeControls ? 0 : 1
+            Behavior on opacity { SpanFade {} }
+            visible: root.transport !== null && opacity > 0.01
             x: root.transport ? root.transport.prev.x : 0
             y: (root.transport ? root.transport.prev.y : 0) + root.tinyDrop
             width: root.transport ? root.transport.prev.width : 0
@@ -237,7 +295,9 @@ AbstractBackgroundWidget {
             z: root.spanName === "1x1" ? 4 : 1
             role: "play"
             span: root.spanName
-            visible: root.transport !== null
+            opacity: root.hideLargeControls ? 0 : 1
+            Behavior on opacity { SpanFade {} }
+            visible: root.transport !== null && opacity > 0.01
             progress: root.playbackProgress
             artUrl: root.artUrl
             x: root.transport ? root.transport.play.x : 0
@@ -257,7 +317,9 @@ AbstractBackgroundWidget {
             role: "next"
             span: root.spanName
             isPlaying: root.mprisSource ? root.mprisSource.isPlaying : false
-            visible: root.transport !== null
+            opacity: root.hideLargeControls ? 0 : 1
+            Behavior on opacity { SpanFade {} }
+            visible: root.transport !== null && opacity > 0.01
             x: root.transport ? root.transport.next.x : 0
             y: (root.transport ? root.transport.next.y : 0) + root.tinyDrop
             width: root.transport ? root.transport.next.width : 0
@@ -278,12 +340,19 @@ AbstractBackgroundWidget {
             playing: root.mprisSource.isPlaying
             behindSpecial: root.behindSpecial
             opacity: (root.progressSlot === null
+                || root.spanName === "2x1"
                 || (root.spanName === "1x1" && !root.tinyHover)) ? 0 : 1
             Behavior on opacity { SpanFade {} }
             visible: opacity > 0
             z: 3
             x: root.progressSlot ? root.progressSlot.x : 0
-            y: root.progressSlot ? root.progressSlot.y : 0
+            y: {
+                if (!root.progressSlot) return 0;
+                if (root.hideLargeControls) {
+                    return root.height - root.progressSlot.height - 10;
+                }
+                return root.progressSlot.y;
+            }
             width: root.progressSlot ? root.progressSlot.width : 0
             height: root.progressSlot ? root.progressSlot.height : 0
             Behavior on x { SpanTravel {} }
@@ -292,9 +361,9 @@ AbstractBackgroundWidget {
             Behavior on height { SpanTravel {} }
         }
 
-        // Time label (3x2 only)
+        // Time label (3x2 only, shown on hover alongside controls)
         StyledText {
-            opacity: root.spanName === "3x2" ? 1 : 0
+            opacity: (root.spanName === "3x2" && root.tinyHover) ? 1 : 0
             visible: opacity > 0 && root.timeSlot !== null
             Behavior on opacity { SpanFade {} }
             x: root.timeSlot ? root.timeSlot.x : 0
@@ -313,7 +382,7 @@ AbstractBackgroundWidget {
             font.family: Appearance.font.family.numbers
             font.features: { "tnum": 1 }
             font.weight: Font.DemiBold
-            color: Appearance.colors.colPrimary
+            color: root.artUrl !== "" ? Qt.rgba(1, 1, 1, 0.9) : Appearance.colors.colPrimary
             renderType: Text.QtRendering
         }
     }
