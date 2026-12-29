@@ -39,7 +39,7 @@ Singleton {
     readonly property string pythonBin: {
         const configured = (Config.options?.googleSync?.pythonPath ?? "").trim();
         if (configured.length > 0) return FileUtils.trimFileProtocol(configured);
-        const venv = Quickshell.env("ILLOGICAL_IMPULSE_VIRTUAL_ENV") || `${Directories.home}/.local/state/quickshell/.venv`;
+        const venv = Quickshell.env("LOGICAL_IMPULSE_VIRTUAL_ENV") || `${Directories.home}/.local/state/quickshell/.venv`;
         return `${FileUtils.trimFileProtocol(venv)}/bin/python`;
     }
 
@@ -312,6 +312,13 @@ Singleton {
             if (!gid) { root.processNextOp(); return; }
             cmd.push("cal-delete", "--google-id", gid);
         } else if (op.op === "tasks-sync") {
+            if (!Todo.isLoaded) {
+                // Re-queue until Todo.json finishes loading so we never send an empty snapshot to Google Sync
+                let deferred = root.opQueue.slice(0);
+                deferred.push(op);
+                root.opQueue = deferred;
+                return;
+            }
             root.tasksSyncing = true;
             cmd.push("tasks-sync");
             stdinPayload = JSON.stringify(Todo.list || []);
@@ -404,6 +411,15 @@ Singleton {
         }
         root.activeOp = null;
         root.enqueueOp({ op: "reset" });
+    }
+
+    Connections {
+        target: Todo
+        function onIsLoadedChanged() {
+            if (Todo.isLoaded && !gsyncProc.running && !root.activeOp && root.opQueue.length > 0) {
+                root.processNextOp();
+            }
+        }
     }
 
     Component.onCompleted: {
