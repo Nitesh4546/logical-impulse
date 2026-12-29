@@ -39,6 +39,9 @@ Scope {
             function onOverviewOpenChanged() {
                 if (!GlobalStates.overviewOpen) {
                     searchWidget.disableExpandAnimation();
+                    if (!overviewScope.dontAutoCancelSearch) {
+                        searchWidget.cancelSearch();
+                    }
                     overviewScope.dontAutoCancelSearch = false;
                     GlobalStates.overviewShowFull = false;
                 } else {
