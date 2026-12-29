@@ -83,10 +83,10 @@ AbstractBackgroundWidget {
     }
 
     readonly property var roles: ({
-        tint: Appearance.colors.colPrimaryContainer,
+        tint: Appearance.colors.colLayer1Base,
         accent: Appearance.colors.colPrimary,
         onAccent: Appearance.colors.colOnPrimary,
-        onContainer: Appearance.colors.colOnPrimaryContainer
+        onContainer: Appearance.colors.colOnLayer1
     })
 
     readonly property var colorPalette: [
