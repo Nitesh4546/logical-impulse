@@ -4,6 +4,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import Qt5Compat.GraphicalEffects
 import Quickshell
 import qs
 import qs.modules.common
@@ -147,17 +148,32 @@ AbstractBackgroundWidget {
                     clip: true
 
                     Rectangle {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        height: 44
+                        anchors.fill: parent
                         z: 1
                         opacity: root.tinyHover ? 1 : 0
                         Behavior on opacity { SpanFade {} }
                         gradient: Gradient {
                             GradientStop { position: 0.0; color: "transparent" }
+                            GradientStop { position: 0.55; color: "transparent" }
                             GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.55) }
                         }
+                        layer.enabled: opacity > 0
+                        layer.smooth: true
+                        layer.samples: 4
+                        layer.effect: OpacityMask {
+                            maskSource: tinyArtMask
+                        }
+                    }
+
+                    Rectangle {
+                        id: tinyArtMask
+                        anchors.fill: parent
+                        radius: bgCard.radius
+                        color: "black"
+                        visible: false
+                        layer.enabled: true
+                        layer.smooth: true
+                        layer.samples: 4
                     }
 
                     Image {
@@ -166,9 +182,17 @@ AbstractBackgroundWidget {
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         cache: true
-                        sourceSize.width: 264
-                        sourceSize.height: 216
+                        smooth: true
+                        mipmap: true
+                        sourceSize.width: Math.max(264, Math.ceil(width * 2))
+                        sourceSize.height: Math.max(216, Math.ceil(height * 2))
                         visible: root.artUrl !== ""
+                        layer.enabled: root.artUrl !== ""
+                        layer.smooth: true
+                        layer.samples: 4
+                        layer.effect: OpacityMask {
+                            maskSource: tinyArtMask
+                        }
                     }
 
                     MaterialSymbol {

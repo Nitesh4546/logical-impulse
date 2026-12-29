@@ -334,6 +334,8 @@ Item {
                     color: "black"
                     visible: false
                     layer.enabled: true
+                    layer.smooth: true
+                    layer.samples: 4
                 }
 
                 Image {
@@ -349,6 +351,8 @@ Item {
                     sourceSize.height: Math.max(64, Math.ceil(height * 2))
                     visible: artClip.artLoaded
                     layer.enabled: artClip.artLoaded
+                    layer.smooth: true
+                    layer.samples: 4
                     layer.effect: OpacityMask {
                         maskSource: artMask
                     }
