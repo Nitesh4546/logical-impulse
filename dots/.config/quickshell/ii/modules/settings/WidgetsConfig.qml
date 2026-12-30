@@ -323,14 +323,9 @@ ContentPage {
                 }
             }
 
-            MaterialTextArea {
-                Layout.fillWidth: true
-                placeholderText: Translation.tr("Font family")
-                text: Config.options.background.widgets.clock.digital.font.family
-                wrapMode: TextEdit.Wrap
-                onTextChanged: {
-                    Config.options.background.widgets.clock.digital.font.family = text;
-                }
+            FontPickerDropdown {
+                currentFamily: Config.options.background.widgets.clock.digital.font.family
+                onFamilySelected: fam => Config.options.background.widgets.clock.digital.font.family = fam
             }
 
             ConfigSpinBox {
