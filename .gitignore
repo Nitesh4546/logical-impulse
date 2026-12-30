@@ -8,6 +8,7 @@ __pycache__/
 /dots/.config/quickshell/ii/.qmlls.ini
 # wiki
 /wiki
+/WIKI_NOTES.md
 # exp-update
 /.update-lock
 
