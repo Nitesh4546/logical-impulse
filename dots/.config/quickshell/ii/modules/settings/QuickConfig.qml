@@ -944,6 +944,28 @@ ContentPage {
                     ]
                 }
             }
+            ContentSubsection {
+                title: Translation.tr("Automatically hide")
+
+                ConfigSelectionArray {
+                    currentValue: Config.options.bar.autoHide.enable
+                    onSelected: newValue => {
+                        Config.options.bar.autoHide.enable = newValue;
+                    }
+                    options: [
+                        {
+                            displayName: Translation.tr("No"),
+                            icon: "close",
+                            value: false
+                        },
+                        {
+                            displayName: Translation.tr("Yes"),
+                            icon: "check",
+                            value: true
+                        }
+                    ]
+                }
+            }
         }
     }
 
