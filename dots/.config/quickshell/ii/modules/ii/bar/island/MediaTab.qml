@@ -382,10 +382,11 @@ Item {
 
                 StyledText {
                     Layout.fillWidth: true
-                    text: root.activePlayer?.trackTitle || Translation.tr("Unknown Title")
+                    text: StringUtils.cleanMusicTitle(root.activePlayer?.trackTitle) || Translation.tr("Unknown Title")
                     font.pixelSize: Appearance.font.pixelSize.large * 1.15
                     font.weight: Font.Bold
                     color: Appearance.colors.colOnLayer0
+                    maximumLineCount: 1
                     elide: Text.ElideRight
                 }
 

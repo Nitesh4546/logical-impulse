@@ -191,17 +191,28 @@ Singleton {
     function cleanMusicTitle(title) {
         if (!title)
             return "";
-        // Brackets
+        title = String(title);
+        // Remove URLs and optional preceding labels (e.g. "source code: https://t.co/...")
+        title = title.replace(/\b(?:source\s*code|full\s*video|link|watch|read\s*more|download|repo|github|demo|code)\s*[:\-–—]?\s*(?:https?:\/\/|www\.)\S+/gi, " ");
+        title = title.replace(/(?:https?:\/\/|www\.)\S+/gi, " ");
+        // Remove hashtags and collapse newlines/tabs into single spaces
+        title = title.replace(/#\w+/g, " ");
+        title = title.replace(/[\r\n\t]+/g, " ");
+        // Leading brackets
         title = title.replace(/^ *\([^)]*\) */g, " "); // Round brackets
         title = title.replace(/^ *\[[^\]]*\] */g, " "); // Square brackets
         title = title.replace(/^ *\{[^\}]*\} */g, " "); // Curly brackets
-        // Japenis brackets
-        title = title.replace(/^ *【[^】]*】/, ""); // Touhou
-        title = title.replace(/^ *《[^》]*》/, ""); // ??
-        title = title.replace(/^ *「[^」]*」/, ""); // OP/ED thingie
-        title = title.replace(/^ *『[^』]*』/, ""); // OP/ED thingie
+        // Japanese/CJK brackets
+        title = title.replace(/^ *【[^】]*】/, "");
+        title = title.replace(/^ *《[^》]*》/, "");
+        title = title.replace(/^ *「[^」]*」/, "");
+        title = title.replace(/^ *『[^』]*』/, "");
+        // Strip decorative/special symbols (keep letters, numbers, basic punctuation, spaces)
+        title = title.replace(/[^\p{L}\p{N}\s.,!?'"():;\-&/]+/gu, " ");
+        // Normalize repeated whitespace and stray trailing separators
+        title = title.replace(/\s+/g, " ").replace(/[\s|:;\-–—,./]+$/, "").trim();
 
-        return title.trim();
+        return title;
     }
 
     /**
