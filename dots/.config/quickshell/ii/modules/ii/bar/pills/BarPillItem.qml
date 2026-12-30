@@ -400,6 +400,8 @@ Item {
             colBackgroundHover: Appearance.colors.colLayer1Hover
             colRipple: Appearance.colors.colLayer1Active
             colBackgroundToggled: Appearance.colors.colSecondaryContainer
+            colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
+            colRippleToggled: Appearance.colors.colSecondaryContainerActive
             toggled: GlobalStates.sidebarRightOpen
             property color colText: toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colOnLayer0
 
@@ -499,7 +501,7 @@ Item {
             onScrollDown: Audio.decrementVolume()
             onScrollUp: Audio.incrementVolume()
             onMovedAway: GlobalStates.osdVolumeOpen = false
-            onPressed: GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
+            onClicked: GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
 
             GridLayout {
                 id: volLayout
@@ -530,12 +532,18 @@ Item {
             implicitHeight: pillItemRoot.buttonSize
             buttonRadius: Appearance.rounding.full
             colBackground: "transparent"
+            colBackgroundHover: Appearance.colors.colLayer1Hover
+            colRipple: Appearance.colors.colLayer1Active
+            colBackgroundToggled: Appearance.colors.colSecondaryContainer
+            colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
+            colRippleToggled: Appearance.colors.colSecondaryContainerActive
+            toggled: GlobalStates.sidebarRightOpen
             onPressed: GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
             MaterialSymbol {
                 anchors.centerIn: parent
                 text: Network.materialSymbol
                 iconSize: pillItemRoot.pillIconSize
-                color: Appearance.colors.colOnLayer0
+                color: parent.toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colOnLayer0
             }
         }
     }
@@ -548,12 +556,18 @@ Item {
             implicitHeight: pillItemRoot.buttonSize
             buttonRadius: Appearance.rounding.full
             colBackground: "transparent"
+            colBackgroundHover: Appearance.colors.colLayer1Hover
+            colRipple: Appearance.colors.colLayer1Active
+            colBackgroundToggled: Appearance.colors.colSecondaryContainer
+            colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
+            colRippleToggled: Appearance.colors.colSecondaryContainerActive
+            toggled: GlobalStates.sidebarRightOpen
             onPressed: GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
             MaterialSymbol {
                 anchors.centerIn: parent
                 text: "wifi_tethering"
                 iconSize: pillItemRoot.pillIconSize
-                color: Appearance.colors.colPrimary
+                color: parent.toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colPrimary
             }
         }
     }
@@ -565,10 +579,16 @@ Item {
             implicitHeight: pillItemRoot.buttonSize
             buttonRadius: Appearance.rounding.full
             colBackground: "transparent"
-            onClicked: GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
+            colBackgroundHover: Appearance.colors.colLayer1Hover
+            colRipple: Appearance.colors.colLayer1Active
+            colBackgroundToggled: Appearance.colors.colSecondaryContainer
+            colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
+            colRippleToggled: Appearance.colors.colSecondaryContainerActive
+            toggled: GlobalStates.sidebarRightOpen
+            onPressed: GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
             NotificationUnreadCount {
                 anchors.centerIn: parent
-                color: Appearance.colors.colOnLayer0
+                color: parent.toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colOnLayer0
                 iconSize: pillItemRoot.pillIconSize
             }
         }
@@ -582,12 +602,18 @@ Item {
             implicitHeight: pillItemRoot.buttonSize
             buttonRadius: Appearance.rounding.full
             colBackground: "transparent"
+            colBackgroundHover: Appearance.colors.colLayer1Hover
+            colRipple: Appearance.colors.colLayer1Active
+            colBackgroundToggled: Appearance.colors.colSecondaryContainer
+            colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
+            colRippleToggled: Appearance.colors.colSecondaryContainerActive
+            toggled: GlobalStates.sidebarRightOpen
             onPressed: GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
             MaterialSymbol {
                 anchors.centerIn: parent
                 text: BluetoothStatus.connected ? "bluetooth_connected" : BluetoothStatus.enabled ? "bluetooth" : "bluetooth_disabled"
                 iconSize: pillItemRoot.pillIconSize
-                color: Appearance.colors.colOnLayer0
+                color: parent.toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colOnLayer0
             }
         }
     }

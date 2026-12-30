@@ -13,15 +13,6 @@ ContentPage {
         title: Translation.tr("Game mode")
 
         ConfigSwitch {
-            buttonIcon: "mouse"
-            text: Translation.tr("Reveal bar on edge hover")
-            checked: Config.options.gameMode.barHoverReveal
-            onCheckedChanged: {
-                Config.options.gameMode.barHoverReveal = checked;
-            }
-        }
-
-        ConfigSwitch {
             buttonIcon: "animation"
             text: Translation.tr("Disable animations")
             checked: Config.options.gameMode.disableAnimations

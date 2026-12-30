@@ -102,6 +102,7 @@ Item { // Bar content region
                 right: dynCenterRow.left
             }
             hoverEnabled: true
+            readonly property bool atExtremeCorner: hovered && mouseX <= 4 && mouseY <= 4
             onScrollDown: Brightness.decreaseBrightness()
             onScrollUp: Brightness.increaseBrightness()
             onMovedAway: GlobalStates.osdBrightnessOpen = false
@@ -111,7 +112,7 @@ Item { // Bar content region
             }
 
             ScrollHint {
-                reveal: dynLeftMouseArea.hovered
+                reveal: dynLeftMouseArea.atExtremeCorner
                 icon: Hyprsunset.gamma === 100 ? "light_mode" : "wb_twilight"
                 tooltipText: Translation.tr("Scroll to change brightness")
                 side: "left"
@@ -134,6 +135,7 @@ Item { // Bar content region
                 rightMargin: -((Config.options.bar.cornerStyle === 1 ? root.pillEdgeMargin : 0) + 10)
             }
             hoverEnabled: true
+            readonly property bool atExtremeCorner: hovered && mouseX >= width - 4 && mouseY <= 4
             onScrollDown: Audio.decrementVolume()
             onScrollUp: Audio.incrementVolume()
             onMovedAway: GlobalStates.osdVolumeOpen = false
@@ -143,7 +145,7 @@ Item { // Bar content region
             }
 
             ScrollHint {
-                reveal: dynRightMouseArea.hovered
+                reveal: dynRightMouseArea.atExtremeCorner
                 icon: "volume_up"
                 tooltipText: Translation.tr("Scroll to change volume")
                 side: "right"
@@ -239,6 +241,7 @@ Item { // Bar content region
         }
         implicitWidth: leftSectionRowLayout.implicitWidth
         implicitHeight: Appearance.sizes.baseBarHeight
+        readonly property bool atExtremeCorner: hovered && mouseX <= 4 && mouseY <= 4
 
         onScrollDown: Brightness.decreaseBrightness()
         onScrollUp: Brightness.increaseBrightness()
@@ -250,7 +253,7 @@ Item { // Bar content region
 
         // Visual content
         ScrollHint {
-            reveal: barLeftSideMouseArea.hovered
+            reveal: barLeftSideMouseArea.atExtremeCorner
             icon: Hyprsunset.gamma === 100 ? "light_mode" : "wb_twilight"
             tooltipText: Translation.tr("Scroll to change brightness")
             side: "left"
@@ -386,6 +389,7 @@ Item { // Bar content region
         }
         implicitWidth: rightSectionRowLayout.implicitWidth
         implicitHeight: Appearance.sizes.baseBarHeight
+        readonly property bool atExtremeCorner: hovered && mouseX >= width - 4 && mouseY <= 4
 
         onScrollDown: Audio.decrementVolume();
         onScrollUp: Audio.incrementVolume();
@@ -398,7 +402,7 @@ Item { // Bar content region
 
         // Visual content
         ScrollHint {
-            reveal: barRightSideMouseArea.hovered
+            reveal: barRightSideMouseArea.atExtremeCorner
             icon: "volume_up"
             tooltipText: Translation.tr("Scroll to change volume")
             side: "right"

@@ -84,8 +84,10 @@ Item {
             top: parent.top
             bottom: parent.bottom
         }
-        width: pillsContentRoot.cornerMargin
+        width: Math.max(14, pillsContentRoot.cornerMargin)
+        hoverEnabled: true
         z: 0
+        readonly property bool atExtremeCorner: hovered && mouseX <= 4 && mouseY <= 4
 
         onWheel: event => {
             if (event.angleDelta.y < 0)
@@ -114,8 +116,10 @@ Item {
             top: parent.top
             bottom: parent.bottom
         }
-        width: pillsContentRoot.cornerMargin
+        width: Math.max(14, pillsContentRoot.cornerMargin)
+        hoverEnabled: true
         z: 0
+        readonly property bool atExtremeCorner: hovered && mouseX >= width - 4 && mouseY <= 4
 
         onWheel: event => {
             if (event.angleDelta.y < 0)
@@ -144,7 +148,8 @@ Item {
             right: parent.right
             top: parent.top
         }
-        height: pillsContentRoot.cornerMargin
+        height: Math.max(14, pillsContentRoot.cornerMargin)
+        hoverEnabled: true
         z: 0
 
         onWheel: event => {
@@ -174,7 +179,8 @@ Item {
             right: parent.right
             bottom: parent.bottom
         }
-        height: pillsContentRoot.cornerMargin
+        height: Math.max(14, pillsContentRoot.cornerMargin)
+        hoverEnabled: true
         z: 0
 
         onWheel: event => {
@@ -195,11 +201,10 @@ Item {
         }
     }
 
-    // Scroll hints rendered above pill capsules (not clipped under z:0 corner mouse areas)
     ScrollHint {
         z: 20
         visible: !pillsContentRoot.vertical
-        reveal: leftCornerMouseArea.hovered
+        reveal: leftCornerMouseArea.atExtremeCorner
         icon: Hyprsunset.gamma === 100 ? "light_mode" : "wb_twilight"
         tooltipText: Translation.tr("Scroll to change brightness")
         side: "left"
@@ -210,7 +215,7 @@ Item {
     ScrollHint {
         z: 20
         visible: !pillsContentRoot.vertical
-        reveal: rightCornerMouseArea.hovered
+        reveal: rightCornerMouseArea.atExtremeCorner
         icon: "volume_up"
         tooltipText: Translation.tr("Scroll to change volume")
         side: "right"
