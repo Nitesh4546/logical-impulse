@@ -67,8 +67,29 @@ Item {
         ? 0
         : Math.max(4, Math.min(360, root.innerValue * 360))
 
-    property real animatedOuterSweep: targetOuterSweep
-    property real animatedInnerSweep: targetInnerSweep
+    property bool _revealed: false
+    property real animatedOuterSweep: _revealed ? targetOuterSweep : 0
+    property real animatedInnerSweep: _revealed ? targetInnerSweep : 0
+
+    Timer {
+        id: revealTimer
+        interval: 20
+        repeat: false
+        onTriggered: root._revealed = true
+    }
+
+    onVisibleChanged: {
+        if (visible) {
+            root._revealed = false;
+            revealTimer.restart();
+        } else {
+            root._revealed = false;
+        }
+    }
+
+    Component.onCompleted: {
+        if (visible) revealTimer.restart();
+    }
 
     Behavior on animatedOuterSweep {
         NumberAnimation { duration: 600; easing.type: Easing.OutCubic }
@@ -169,6 +190,7 @@ Item {
 
     // Center readout
     ColumnLayout {
+        visible: !root.isPlaceholder
         anchors.centerIn: parent
         spacing: 1
 

@@ -305,9 +305,10 @@ def check_antigravity() -> dict[str, Any]:
         groups = (((data.get("command") or {}).get("data") or {}).get("groups")) or []
         if groups:
             grp = groups[0]
-            grp_name = str(grp.get("name") or "").strip()
-            if grp_name:
-                result["plan"] = grp_name.replace(" Models", "")
+            # agy usage --json only reports model group names (e.g. "Gemini Models"), not account tier/plan
+            tier = str(((data.get("command") or {}).get("data") or {}).get("plan") or ((data.get("command") or {}).get("data") or {}).get("tier") or "").strip()
+            if tier:
+                result["plan"] = tier
             for bucket in (grp.get("buckets") or []):
                 window = str(bucket.get("window") or "").lower()
                 rem_frac = bucket.get("remaining_fraction")
@@ -357,6 +358,71 @@ def _load_custom_tools() -> list[dict[str, Any]]:
     return []
 
 
+def _check_copilot_via_gh(result: dict[str, Any]) -> dict[str, Any]:
+    if shutil.which("gh") is None:
+        result["note"] = "Install & sign in to GitHub CLI ('gh auth login') for live quota"
+        return result
+    try:
+        proc = subprocess.run(
+            ["gh", "api", "/copilot_internal/user"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        if proc.returncode != 0:
+            result["note"] = "Run 'gh auth login' to track live Copilot limits"
+            return result
+        data = json.loads(proc.stdout)
+        if not isinstance(data, dict):
+            result["note"] = "Unexpected response from GitHub Copilot API"
+            return result
+        plan = str(data.get("copilot_plan") or "").strip()
+        if plan:
+            result["plan"] = plan.replace("_", " ").title()
+        reset_iso = _format_reset_iso(data.get("quota_reset_date") or data.get("quota_reset_date_utc"))
+        snaps = data.get("quota_snapshots") or {}
+        prem = snaps.get("premium_interactions") if isinstance(snaps, dict) else None
+        chat = snaps.get("chat") if isinstance(snaps, dict) else None
+        if isinstance(chat, dict) and chat.get("percent_remaining") is not None and not chat.get("unlimited"):
+            pct = _clamp_percent(chat.get("percent_remaining"))
+            if pct is not None:
+                result["fiveHour"] = {
+                    "percentLeft": pct,
+                    "usedPercent": round(100.0 - pct, 1),
+                    "resetsAt": reset_iso,
+                }
+        elif isinstance(chat, dict) and chat.get("unlimited"):
+            result["fiveHour"] = {
+                "percentLeft": 100.0,
+                "usedPercent": 0.0,
+                "resetsAt": reset_iso,
+            }
+        if isinstance(prem, dict) and prem.get("percent_remaining") is not None and not prem.get("unlimited"):
+            pct = _clamp_percent(prem.get("percent_remaining"))
+            if pct is not None:
+                result["weekly"] = {
+                    "percentLeft": pct,
+                    "usedPercent": round(100.0 - pct, 1),
+                    "resetsAt": reset_iso,
+                }
+        elif isinstance(prem, dict) and prem.get("unlimited"):
+            result["weekly"] = {
+                "percentLeft": 100.0,
+                "usedPercent": 0.0,
+                "resetsAt": reset_iso,
+            }
+        if result["fiveHour"] is not None or result["weekly"] is not None:
+            result["status"] = "live"
+            result["configured"] = True
+        else:
+            result["note"] = "Connected — no quota snapshots returned"
+    except subprocess.TimeoutExpired:
+        result["error"] = "GitHub Copilot quota request timed out"
+    except Exception:
+        result["error"] = "Failed to parse GitHub Copilot quota"
+    return result
+
+
 def check_custom_tool(tool: dict[str, Any]) -> dict[str, Any]:
     tid = str(tool.get("id") or "").strip()
     name = str(tool.get("name") or tid).strip()
@@ -387,6 +453,9 @@ def check_custom_tool(tool: dict[str, Any]) -> dict[str, Any]:
     if not installed:
         result["note"] = f"Install '{check_cmd}' to connect" if check_cmd else "Command not set"
         return result
+
+    if usage_cmd == "__copilot_gh__" or check_cmd == "copilot":
+        return _check_copilot_via_gh(result)
 
     if not usage_cmd:
         result["note"] = "Connected — add a usage command for live rings"
