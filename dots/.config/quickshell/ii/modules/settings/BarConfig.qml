@@ -177,6 +177,16 @@ ContentPage {
             }
         }
 
+        ConfigSwitch {
+            visible: Config.options.bar.autoHide.enable
+            buttonIcon: "mouse"
+            text: Translation.tr("Reveal bar on edge hover")
+            checked: Config.options.bar.autoHide.hoverReveal
+            onCheckedChanged: {
+                Config.options.bar.autoHide.hoverReveal = checked;
+            }
+        }
+
         ConfigRow {
             
             ContentSubsection {

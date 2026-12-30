@@ -348,6 +348,7 @@ Singleton {
                 property string style: "default" // "default" | "pills"
                 property JsonObject autoHide: JsonObject {
                     property bool enable: false
+                    property bool hoverReveal: true
                     property int hoverRegionWidth: 2
                     property bool pushWindows: false
                     property JsonObject showWhenPressingSuper: JsonObject {
@@ -406,6 +407,7 @@ Singleton {
                     }
                     property JsonObject aiUsage: JsonObject {
                         property list<string> hiddenProviders: []
+                        property list<string> providerOrder: []
                         property var customTools: []
                     }
                     property JsonObject dashboard: JsonObject {
