@@ -12,11 +12,35 @@ Item {
     id: root
 
     property int padding: 18
-    property bool managing: false
-    property string selectedCustomIcon: "terminal"
-    property string addError: ""
+    property int draggingProviderIndex: -1
+    property int dragTargetIndex: -1
+    readonly property bool isDraggingAny: root.draggingProviderIndex !== -1
+    property real dragOffsetY: 0
+    property real dragCurrentY: 0
+    readonly property int rowHeight: 46
+    readonly property int rowSpacing: 6
+    readonly property int rowStride: rowHeight + rowSpacing
+    readonly property bool isManaging: AiUsageService.managing
 
     readonly property var customIconChoices: ["terminal", "code", "smart_toy", "auto_awesome", "bolt", "neurology", "rocket_launch"]
+
+    Connections {
+        target: AiUsageService
+        function onProbeFinished(ok, result, errorMessage) {
+            if (ok && result) {
+                AiUsageService.draftDetected = result;
+                if (AiUsageService.draftName.trim().length === 0 && result.name) {
+                    AiUsageService.draftName = result.name;
+                }
+                AiUsageService.draftError = "";
+                AiUsageService.draftSuccess = Translation.tr("Supported! Found '%1' — click Add to save.").arg(result.usageCmd || result.checkCmd);
+            } else {
+                AiUsageService.draftDetected = null;
+                AiUsageService.draftSuccess = "";
+                AiUsageService.draftError = errorMessage || Translation.tr("Can't add this tool.");
+            }
+        }
+    }
 
     readonly property color outerRingColor: Appearance.colors.colPrimary
     readonly property color innerRingColor: {
@@ -40,32 +64,28 @@ Item {
     }
 
     function submitCustomTool() {
-        const name = customNameField.text.trim();
-        const checkCmd = customCmdField.text.trim();
-        if (!name || !checkCmd) {
-            root.addError = Translation.tr("Enter both a tool name and CLI command.");
+        const name = AiUsageService.draftName.trim();
+        const helpCmd = AiUsageService.draftHelpCmd.trim();
+        if (!name || !helpCmd) {
+            AiUsageService.draftSuccess = "";
+            AiUsageService.draftError = Translation.tr("Enter both a name and help command (e.g. opencode --help).");
             return;
         }
-        root.addError = "";
+        const detected = AiUsageService.draftDetected;
+        if (!detected || !detected.checkCmd) {
+            AiUsageService.draftError = "";
+            AiUsageService.draftSuccess = "";
+            AiUsageService.probeToolHelp(helpCmd);
+            return;
+        }
         AiUsageService.addCustomTool({
             name: name,
-            checkCmd: checkCmd,
-            loginCmd: customLoginField.text.trim(),
-            usageCmd: customUsageField.text.trim(),
-            icon: root.selectedCustomIcon
+            checkCmd: detected.checkCmd,
+            loginCmd: detected.loginCmd || "",
+            usageCmd: detected.usageCmd || "",
+            icon: AiUsageService.draftIcon
         });
-        customNameField.text = "";
-        customCmdField.text = "";
-        customLoginField.text = "";
-        customUsageField.text = "";
-        root.selectedCustomIcon = "terminal";
-    }
-
-    Timer {
-        interval: 300000 // 5 minutes
-        repeat: true
-        running: root.visible
-        onTriggered: AiUsageService.refresh()
+        AiUsageService.clearDraft();
     }
 
     Component.onCompleted: {
@@ -89,14 +109,14 @@ Item {
             }
 
             StyledText {
-                text: root.managing ? Translation.tr("Manage AI Tools") : Translation.tr("AI Usage Limits")
+                text: root.isManaging ? Translation.tr("Manage AI Tools") : Translation.tr("AI Usage Limits")
                 font.pixelSize: Appearance.font.pixelSize.larger
                 font.weight: Font.DemiBold
                 color: Appearance.colors.colOnLayer0
             }
 
             StyledText {
-                visible: !root.managing && AiUsageService.lastUpdated.length > 0
+                visible: !root.isManaging && AiUsageService.lastUpdated.length > 0
                 text: Translation.tr("· Updated %1").arg(AiUsageService.formatLastUpdated(AiUsageService.lastUpdated))
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 color: Appearance.colors.colSubtext
@@ -106,7 +126,7 @@ Item {
 
             // Legend pills (compact)
             RowLayout {
-                visible: !root.managing
+                visible: !root.isManaging
                 spacing: 10
                 Layout.rightMargin: 6
 
@@ -141,45 +161,19 @@ Item {
             RippleButtonWithIcon {
                 implicitHeight: 32
                 buttonRadius: Appearance.rounding.full
-                materialIcon: root.managing ? "arrow_back" : "tune"
-                mainText: root.managing ? Translation.tr("Done") : Translation.tr("Manage")
-                colBackground: root.managing ? Appearance.colors.colPrimaryContainer : Appearance.colors.colLayer2
-                colBackgroundHover: root.managing ? Appearance.colors.colPrimaryContainerHover : Appearance.colors.colLayer2Hover
+                materialIcon: root.isManaging ? "arrow_back" : "tune"
+                mainText: root.isManaging ? Translation.tr("Done") : Translation.tr("Manage")
+                colBackground: root.isManaging ? Appearance.colors.colPrimaryContainer : Appearance.colors.colLayer2
+                colBackgroundHover: root.isManaging ? Appearance.colors.colPrimaryContainerHover : Appearance.colors.colLayer2Hover
                 onClicked: {
-                    root.managing = !root.managing;
-                    root.addError = "";
-                }
-            }
-
-            // Refresh button
-            RippleButton {
-                visible: !root.managing
-                implicitWidth: 32
-                implicitHeight: 32
-                padding: 0
-                buttonRadius: Appearance.rounding.full
-                colBackground: Appearance.colors.colLayer2
-                colBackgroundHover: Appearance.colors.colLayer2Hover
-                enabled: !AiUsageService.loading
-                onClicked: AiUsageService.refresh()
-                contentItem: Item {
-                    anchors.fill: parent
-                    MaterialSymbol {
-                        anchors.centerIn: parent
-                        text: AiUsageService.loading ? "hourglass_top" : "refresh"
-                        iconSize: 18
-                        color: Appearance.colors.colOnLayer2
-                    }
-                }
-                StyledToolTip {
-                    text: Translation.tr("Refresh usage limits")
+                    AiUsageService.managing = !AiUsageService.managing;
                 }
             }
         }
 
         // Empty state when all tools are hidden
         Item {
-            visible: !root.managing && AiUsageService.visibleProviders.length === 0
+            visible: !root.isManaging && AiUsageService.visibleProviders.length === 0
             Layout.fillWidth: true
             Layout.fillHeight: true
 
@@ -210,15 +204,15 @@ Item {
                     mainText: Translation.tr("Manage tools")
                     colBackground: Appearance.colors.colPrimaryContainer
                     colBackgroundHover: Appearance.colors.colPrimaryContainerHover
-                    onClicked: root.managing = true
+                    onClicked: AiUsageService.managing = true
                 }
             }
         }
 
-        // Provider Cards View (auto-scrolls horizontally if > 3 tools)
+        // Provider Cards View — Concentric Rings when <= 4 visible tools
         Flickable {
             id: cardsFlick
-            visible: !root.managing && AiUsageService.visibleProviders.length > 0
+            visible: !root.isManaging && AiUsageService.visibleProviders.length > 0 && AiUsageService.visibleProviders.length <= 4
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentWidth: cardsRow.width
@@ -234,7 +228,7 @@ Item {
             readonly property real cardGap: 14
             readonly property real cardWidth: visibleCount <= 3
                 ? (width - cardGap * Math.max(0, visibleCount - 1)) / Math.max(1, visibleCount)
-                : 268
+                : 240
 
             Row {
                 id: cardsRow
@@ -338,6 +332,42 @@ Item {
                                     hasInnerData: card.hasWeek
                                     isPlaceholder: !card.isLive
                                 }
+
+                                RippleButton {
+                                    visible: !card.isLive
+                                    anchors.centerIn: parent
+                                    implicitHeight: 34
+                                    implicitWidth: ringActionRow.implicitWidth + 24
+                                    padding: 0
+                                    buttonRadius: Appearance.rounding.full
+                                    colBackground: Appearance.colors.colPrimaryContainer
+                                    colBackgroundHover: Appearance.colors.colPrimaryContainerHover
+                                    onClicked: AiUsageService.signInOrSetup(card.modelData.id)
+
+                                    contentItem: Item {
+                                        anchors.fill: parent
+                                        Row {
+                                            id: ringActionRow
+                                            anchors.centerIn: parent
+                                            spacing: 6
+                                            MaterialSymbol {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: card.modelData.installed ? "login" : "download"
+                                                iconSize: 16
+                                                color: Appearance.colors.colOnPrimaryContainer
+                                            }
+                                            StyledText {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: card.modelData.configured
+                                                    ? (card.modelData.isCustom ? Translation.tr("Launch") : Translation.tr("Manage"))
+                                                    : (card.modelData.installed ? Translation.tr("Sign in") : Translation.tr("Set up"))
+                                                font.pixelSize: Appearance.font.pixelSize.small
+                                                font.weight: Font.Medium
+                                                color: Appearance.colors.colOnPrimaryContainer
+                                            }
+                                        }
+                                    }
+                                }
                             }
 
                             // Window breakdown / placeholder note
@@ -407,31 +437,236 @@ Item {
                                         : (card.modelData.note || Translation.tr("Placeholder gauge — sign in to view live limits"))
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
 
-                            // Action button
-                            RippleButtonWithIcon {
+        // Linear Progress Bar Scrollable Grid View when > 4 visible tools
+        Flickable {
+            id: linearGridFlick
+            visible: !root.isManaging && AiUsageService.visibleProviders.length > 4
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            contentWidth: width
+            contentHeight: linearGrid.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+
+            ScrollBar.vertical: StyledScrollBar {}
+
+            GridLayout {
+                id: linearGrid
+                width: linearGridFlick.width
+                columns: 2
+                columnSpacing: 12
+                rowSpacing: 12
+
+                Repeater {
+                    model: AiUsageService.visibleProviders
+
+                    delegate: Rectangle {
+                        id: linearCard
+                        required property var modelData
+                        readonly property bool isLive: modelData.status === "live"
+                        readonly property bool hasFive: Boolean(modelData.fiveHour && modelData.fiveHour.percentLeft !== undefined && modelData.fiveHour.percentLeft !== null)
+                        readonly property bool hasWeek: Boolean(modelData.weekly && modelData.weekly.percentLeft !== undefined && modelData.weekly.percentLeft !== null)
+                        readonly property real fivePct: hasFive ? Math.max(0, Math.min(100, Number(modelData.fiveHour.percentLeft))) : 0
+                        readonly property real weekPct: hasWeek ? Math.max(0, Math.min(100, Number(modelData.weekly.percentLeft))) : 0
+                        readonly property string statusText: {
+                            if (linearCard.isLive) return modelData.plan ? modelData.plan : Translation.tr("Live");
+                            if (modelData.configured) return Translation.tr("Connected");
+                            if (modelData.installed) return Translation.tr("Not signed in");
+                            return Translation.tr("Not set up");
+                        }
+
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 0
+                        implicitHeight: linearCardCol.implicitHeight + 24
+                        radius: Appearance.rounding.normal
+                        color: Appearance.colors.colLayer1
+                        border.width: 1
+                        border.color: Appearance.colors.colLayer0Border
+
+                        ColumnLayout {
+                            id: linearCardCol
+                            anchors.fill: parent
+                            anchors.margins: 12
+                            spacing: 8
+
+                            // Header
+                            RowLayout {
                                 Layout.fillWidth: true
-                                implicitHeight: 34
-                                buttonRadius: Appearance.rounding.full
-                                materialIcon: card.isLive
-                                    ? "refresh"
-                                    : (card.modelData.installed ? "login" : "download")
-                                mainText: card.isLive
-                                    ? Translation.tr("Refresh")
-                                    : (card.modelData.configured
-                                        ? (card.modelData.isCustom ? Translation.tr("Launch") : Translation.tr("Manage"))
-                                        : (card.modelData.installed ? Translation.tr("Sign in") : Translation.tr("Set up")))
-                                colBackground: card.isLive
-                                    ? Appearance.colors.colLayer2
-                                    : Appearance.colors.colPrimaryContainer
-                                colBackgroundHover: card.isLive
-                                    ? Appearance.colors.colLayer2Hover
-                                    : Appearance.colors.colPrimaryContainerHover
-                                onClicked: {
-                                    if (card.isLive) {
-                                        AiUsageService.refresh();
-                                    } else {
-                                        AiUsageService.signInOrSetup(card.modelData.id);
+                                spacing: 8
+
+                                Rectangle {
+                                    width: 26; height: 26; radius: 8
+                                    color: linearCard.isLive
+                                        ? Appearance.colors.colPrimaryContainer
+                                        : Appearance.colors.colLayer2
+
+                                    MaterialSymbol {
+                                        anchors.centerIn: parent
+                                        text: root.iconForProvider(linearCard.modelData)
+                                        iconSize: 15
+                                        color: linearCard.isLive
+                                            ? Appearance.colors.colOnPrimaryContainer
+                                            : Appearance.colors.colSubtext
+                                    }
+                                }
+
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    text: linearCard.modelData.name
+                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    font.weight: Font.DemiBold
+                                    color: Appearance.colors.colOnLayer1
+                                }
+
+                                Rectangle {
+                                    radius: Appearance.rounding.full
+                                    color: linearCard.isLive
+                                        ? Appearance.colors.colPrimaryContainer
+                                        : Appearance.colors.colLayer2
+                                    implicitHeight: 20
+                                    implicitWidth: lpPillTxt.implicitWidth + 12
+
+                                    StyledText {
+                                        id: lpPillTxt
+                                        anchors.centerIn: parent
+                                        text: linearCard.statusText
+                                        font.pixelSize: 10
+                                        font.weight: Font.Medium
+                                        color: linearCard.isLive
+                                            ? Appearance.colors.colOnPrimaryContainer
+                                            : Appearance.colors.colSubtext
+                                    }
+                                }
+                            }
+
+                            // Linear bars area (dimmed with centered action button when not live)
+                            Item {
+                                Layout.fillWidth: true
+                                implicitHeight: linearBarsCol.implicitHeight
+
+                                ColumnLayout {
+                                    id: linearBarsCol
+                                    anchors.fill: parent
+                                    spacing: 8
+                                    opacity: linearCard.isLive ? 1.0 : 0.35
+
+                                    // 5h linear bar
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 3
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            StyledText {
+                                                text: Translation.tr("5h limit")
+                                                font.pixelSize: 11
+                                                color: Appearance.colors.colSubtext
+                                            }
+                                            Item { Layout.fillWidth: true }
+                                            StyledText {
+                                                text: linearCard.hasFive ? `${Math.round(linearCard.fivePct)}%` : "--"
+                                                font.pixelSize: 11
+                                                font.family: Appearance.font.family.monospace
+                                                font.weight: Font.DemiBold
+                                                color: linearCard.hasFive ? root.outerRingColor : Appearance.colors.colSubtext
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            height: 6
+                                            radius: 3
+                                            color: Appearance.colors.colLayer2
+
+                                            Rectangle {
+                                                height: parent.height
+                                                width: linearCard.hasFive ? parent.width * (linearCard.fivePct / 100) : 0
+                                                radius: 3
+                                                color: root.outerRingColor
+                                                Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+                                            }
+                                        }
+                                    }
+
+                                    // Weekly linear bar
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 3
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            StyledText {
+                                                text: Translation.tr("Weekly")
+                                                font.pixelSize: 11
+                                                color: Appearance.colors.colSubtext
+                                            }
+                                            Item { Layout.fillWidth: true }
+                                            StyledText {
+                                                text: linearCard.hasWeek ? `${Math.round(linearCard.weekPct)}%` : "--"
+                                                font.pixelSize: 11
+                                                font.family: Appearance.font.family.monospace
+                                                font.weight: Font.DemiBold
+                                                color: linearCard.hasWeek ? root.innerRingColor : Appearance.colors.colSubtext
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            height: 6
+                                            radius: 3
+                                            color: Appearance.colors.colLayer2
+
+                                            Rectangle {
+                                                height: parent.height
+                                                width: linearCard.hasWeek ? parent.width * (linearCard.weekPct / 100) : 0
+                                                radius: 3
+                                                color: root.innerRingColor
+                                                Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                RippleButton {
+                                    visible: !linearCard.isLive
+                                    anchors.centerIn: parent
+                                    implicitHeight: 30
+                                    implicitWidth: linearActionRow.implicitWidth + 20
+                                    padding: 0
+                                    buttonRadius: Appearance.rounding.full
+                                    colBackground: Appearance.colors.colPrimaryContainer
+                                    colBackgroundHover: Appearance.colors.colPrimaryContainerHover
+                                    onClicked: AiUsageService.signInOrSetup(linearCard.modelData.id)
+
+                                    contentItem: Item {
+                                        anchors.fill: parent
+                                        Row {
+                                            id: linearActionRow
+                                            anchors.centerIn: parent
+                                            spacing: 5
+                                            MaterialSymbol {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: linearCard.modelData.installed ? "login" : "download"
+                                                iconSize: 15
+                                                color: Appearance.colors.colOnPrimaryContainer
+                                            }
+                                            StyledText {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: linearCard.modelData.configured
+                                                    ? (linearCard.modelData.isCustom ? Translation.tr("Launch") : Translation.tr("Manage"))
+                                                    : (linearCard.modelData.installed ? Translation.tr("Sign in") : Translation.tr("Set up"))
+                                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                                font.weight: Font.Medium
+                                                color: Appearance.colors.colOnPrimaryContainer
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -443,7 +678,7 @@ Item {
 
         // Manage & Add Custom Tool View
         RowLayout {
-            visible: root.managing
+            visible: root.isManaging
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 14
@@ -480,29 +715,106 @@ Item {
 
                         ScrollBar.vertical: StyledScrollBar {}
 
-                        ColumnLayout {
+                        Item {
                             id: toggleListCol
                             width: parent.width
-                            spacing: 6
+                            implicitHeight: Math.max(0, AiUsageService.orderedProviders.length * root.rowStride - root.rowSpacing)
+                            height: implicitHeight
 
                             Repeater {
-                                model: AiUsageService.providers
+                                model: AiUsageService.orderedProviders
 
                                 delegate: Rectangle {
                                     id: toggleRow
                                     required property var modelData
+                                    required property int index
                                     readonly property bool isShown: AiUsageService.isProviderVisible(modelData.id)
+                                    readonly property bool isDragging: root.draggingProviderIndex === index
+                                    readonly property int visualIndex: {
+                                        if (!root.isDraggingAny || toggleRow.isDragging) return index;
+                                        const from = root.draggingProviderIndex;
+                                        const to = root.dragTargetIndex;
+                                        if (from < to && index > from && index <= to) return index - 1;
+                                        if (from > to && index >= to && index < from) return index + 1;
+                                        return index;
+                                    }
 
-                                    Layout.fillWidth: true
-                                    implicitHeight: 46
+                                    width: toggleListCol.width
+                                    height: root.rowHeight
+                                    y: isDragging ? root.dragCurrentY : (visualIndex * root.rowStride)
                                     radius: Appearance.rounding.small
-                                    color: Appearance.colors.colLayer2
+                                    color: isDragging ? Appearance.colors.colPrimaryContainer : Appearance.colors.colLayer2
+                                    scale: isDragging ? 1.02 : 1.0
+                                    opacity: isDragging ? 0.96 : 1.0
+                                    z: isDragging ? 10 : 1
+
+                                    Behavior on y {
+                                        enabled: !toggleRow.isDragging
+                                        NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                                    }
+                                    Behavior on scale {
+                                        NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
+                                    }
+                                    Behavior on color {
+                                        ColorAnimation { duration: 120 }
+                                    }
 
                                     RowLayout {
                                         anchors.fill: parent
-                                        anchors.leftMargin: 12
+                                        anchors.leftMargin: 8
                                         anchors.rightMargin: 12
-                                        spacing: 10
+                                        spacing: 8
+
+                                        // Drag handle for reordering AI tools up/down
+                                        Item {
+                                            Layout.preferredWidth: 20
+                                            Layout.preferredHeight: 32
+                                            Layout.alignment: Qt.AlignVCenter
+
+                                            MaterialSymbol {
+                                                anchors.centerIn: parent
+                                                text: "drag_indicator"
+                                                iconSize: 18
+                                                color: dragHandleArea.containsMouse || toggleRow.isDragging
+                                                    ? Appearance.colors.colPrimary
+                                                    : Appearance.colors.colSubtext
+                                            }
+
+                                            MouseArea {
+                                                id: dragHandleArea
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                                                preventStealing: true
+                                                onPressed: mouse => {
+                                                    root.draggingProviderIndex = toggleRow.index;
+                                                    root.dragTargetIndex = toggleRow.index;
+                                                    const posY = mapToItem(toggleListCol, 0, mouse.y).y;
+                                                    root.dragOffsetY = posY - (toggleRow.index * root.rowStride);
+                                                    root.dragCurrentY = toggleRow.index * root.rowStride;
+                                                }
+                                                onPositionChanged: mouse => {
+                                                    if (root.draggingProviderIndex !== toggleRow.index) return;
+                                                    const posY = mapToItem(toggleListCol, 0, mouse.y).y;
+                                                    const maxY = Math.max(0, (AiUsageService.orderedProviders.length - 1) * root.rowStride);
+                                                    root.dragCurrentY = Math.max(0, Math.min(maxY, posY - root.dragOffsetY));
+                                                    root.dragTargetIndex = Math.max(0, Math.min(AiUsageService.orderedProviders.length - 1, Math.round(root.dragCurrentY / root.rowStride)));
+                                                }
+                                                onReleased: {
+                                                    const from = root.draggingProviderIndex;
+                                                    const to = root.dragTargetIndex;
+                                                    root.draggingProviderIndex = -1;
+                                                    root.dragTargetIndex = -1;
+                                                    if (from !== -1 && to !== -1 && from !== to) {
+                                                        AiUsageService.moveProvider(from, to);
+                                                    }
+                                                }
+                                                onCanceled: {
+                                                    root.draggingProviderIndex = -1;
+                                                    root.dragTargetIndex = -1;
+                                                }
+                                            }
+                                        }
 
                                         Item {
                                             Layout.preferredWidth: 24
@@ -606,44 +918,84 @@ Item {
                         color: Appearance.colors.colOnLayer1
                     }
 
+                    // Simplified Add custom tool form: Name + Help command (+ Detect) + Icon + Add
                     MaterialTextField {
                         id: customNameField
                         Layout.fillWidth: true
                         topPadding: 10
                         bottomPadding: 10
+                        text: AiUsageService.draftName
+                        onTextChanged: if (AiUsageService.draftName !== text) AiUsageService.draftName = text
                         placeholderText: Translation.tr("Name (e.g. OpenCode)")
                     }
 
-                    MaterialTextField {
-                        id: customCmdField
+                    RowLayout {
                         Layout.fillWidth: true
-                        topPadding: 10
-                        bottomPadding: 10
-                        placeholderText: Translation.tr("CLI command (e.g. opencode)")
-                    }
+                        spacing: 6
 
-                    MaterialTextField {
-                        id: customLoginField
-                        Layout.fillWidth: true
-                        topPadding: 10
-                        bottomPadding: 10
-                        placeholderText: Translation.tr("Login command (optional, e.g. opencode auth login)")
-                    }
+                        MaterialTextField {
+                            id: autoDetectField
+                            Layout.fillWidth: true
+                            topPadding: 10
+                            bottomPadding: 10
+                            text: AiUsageService.draftHelpCmd
+                            onTextChanged: {
+                                if (AiUsageService.draftHelpCmd !== text) {
+                                    AiUsageService.draftHelpCmd = text;
+                                    AiUsageService.draftDetected = null;
+                                    AiUsageService.draftSuccess = "";
+                                }
+                            }
+                            placeholderText: Translation.tr("Help command (e.g. opencode --help)")
+                            onAccepted: {
+                                AiUsageService.draftError = "";
+                                AiUsageService.draftSuccess = "";
+                                AiUsageService.probeToolHelp(text);
+                            }
+                        }
 
-                    MaterialTextField {
-                        id: customUsageField
-                        Layout.fillWidth: true
-                        topPadding: 10
-                        bottomPadding: 10
-                        placeholderText: Translation.tr("Usage JSON command (optional)")
-                        StyledToolTip {
-                            text: Translation.tr("Command printing {\"fiveHour\":{\"percentLeft\":80},\"weekly\":{\"percentLeft\":60}}")
+                        RippleButton {
+                            Layout.alignment: Qt.AlignVCenter
+                            implicitWidth: detectBtnRow.implicitWidth + 22
+                            implicitHeight: 36
+                            padding: 0
+                            buttonRadius: Appearance.rounding.full
+                            colBackground: enabled ? Appearance.colors.colSecondaryContainer : Appearance.colors.colLayer2
+                            colBackgroundHover: enabled ? Appearance.colors.colSecondaryContainerHover : Appearance.colors.colLayer2
+                            enabled: !AiUsageService.probing && AiUsageService.draftHelpCmd.trim().length > 0
+                            opacity: enabled ? 1.0 : 0.72
+                            onClicked: {
+                                AiUsageService.draftError = "";
+                                AiUsageService.draftSuccess = "";
+                                AiUsageService.probeToolHelp(AiUsageService.draftHelpCmd);
+                            }
+                            contentItem: Item {
+                                anchors.fill: parent
+                                Row {
+                                    id: detectBtnRow
+                                    anchors.centerIn: parent
+                                    spacing: 4
+                                    MaterialSymbol {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: AiUsageService.probing ? "hourglass_top" : "manage_search"
+                                        iconSize: 16
+                                        color: Appearance.colors.colOnSecondaryContainer
+                                    }
+                                    StyledText {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: Translation.tr("Detect")
+                                        font.pixelSize: Appearance.font.pixelSize.smaller
+                                        font.weight: Font.Medium
+                                        color: Appearance.colors.colOnSecondaryContainer
+                                    }
+                                }
+                            }
                         }
                     }
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.topMargin: 2
+                        Layout.topMargin: 4
                         spacing: 6
 
                         StyledText {
@@ -658,7 +1010,7 @@ Item {
 
                             delegate: Rectangle {
                                 required property string modelData
-                                readonly property bool selected: root.selectedCustomIcon === modelData
+                                readonly property bool selected: AiUsageService.draftIcon === modelData
                                 width: 30; height: 30; radius: 8
                                 color: selected
                                     ? Appearance.colors.colPrimaryContainer
@@ -680,7 +1032,7 @@ Item {
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.selectedCustomIcon = modelData
+                                    onClicked: AiUsageService.draftIcon = modelData
                                 }
                             }
                         }
@@ -695,6 +1047,7 @@ Item {
                             buttonRadius: Appearance.rounding.full
                             colBackground: Appearance.colors.colPrimaryContainer
                             colBackgroundHover: Appearance.colors.colPrimaryContainerHover
+                            enabled: !AiUsageService.probing
                             onClicked: root.submitCustomTool()
 
                             contentItem: Item {
@@ -724,11 +1077,21 @@ Item {
                     }
 
                     StyledText {
-                        visible: root.addError.length > 0
+                        visible: AiUsageService.draftSuccess.length > 0
+                        Layout.fillWidth: true
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        color: Appearance.colors.colPrimary
+                        wrapMode: Text.WordWrap
+                        text: AiUsageService.draftSuccess
+                    }
+
+                    StyledText {
+                        visible: AiUsageService.draftError.length > 0
                         Layout.fillWidth: true
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         color: Appearance.colors.colError
-                        text: root.addError
+                        wrapMode: Text.WordWrap
+                        text: AiUsageService.draftError
                     }
 
                     Item { Layout.fillHeight: true }
