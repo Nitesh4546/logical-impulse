@@ -123,6 +123,15 @@ Singleton {
             if (iconExists(entry.icon)) return entry.icon;
         }
 
+        // Exact StartupWMClass match (handles JetBrains IDEs, Electron, Java, and Flatpak apps
+        // whose window class differs from their .desktop filename, e.g. jetbrains-studio -> android-studio)
+        const wmClassEntry = root.list.find(e => e.startupClass && e.startupClass.toLowerCase() === lowercased);
+        if (wmClassEntry) {
+            const wmSub = resolveSubstitution(wmClassEntry.id) || resolveSubstitution(wmClassEntry.icon);
+            if (wmSub) return wmSub;
+            if (iconExists(wmClassEntry.icon)) return wmClassEntry.icon;
+        }
+
         // Regex substitutions
         for (let i = 0; i < regexSubstitutions.length; i++) {
             const substitution = regexSubstitutions[i];
@@ -152,9 +161,18 @@ Singleton {
         const undescoreToKebabGuess = getUndescoreToKebabAppName(str);
         if (iconExists(undescoreToKebabGuess)) return undescoreToKebabGuess;
 
-        // Search in desktop entries
+        // Quickshell's heuristic desktop entry lookup (before fuzzy search to avoid wrong substring matches)
+        const heuristicEntry = DesktopEntries.heuristicLookup(str);
+        if (heuristicEntry) {
+            const heuristicSub = resolveSubstitution(heuristicEntry.id) || resolveSubstitution(heuristicEntry.icon);
+            if (heuristicSub) return heuristicSub;
+            if (iconExists(heuristicEntry.icon)) return heuristicEntry.icon;
+        }
+
+        // Search in desktop entries (fuzzy fallback, only if strong enough)
         const iconSearchResults = Fuzzy.go(str, preppedIcons, {
-            all: true,
+            all: false,
+            threshold: -500,
             key: "name"
         }).map(r => {
             return r.obj.entry
@@ -164,18 +182,14 @@ Singleton {
             if (iconExists(guess)) return guess;
         }
 
-        const nameSearchResults = root.fuzzyQuery(str);
+        const nameSearchResults = Fuzzy.go(str, preppedNames, {
+            all: false,
+            threshold: -500,
+            key: "name"
+        }).map(r => r.obj.entry);
         if (nameSearchResults.length > 0) {
             const guess = nameSearchResults[0].icon
             if (iconExists(guess)) return guess;
-        }
-
-        // Quickshell's desktop entry lookup
-        const heuristicEntry = DesktopEntries.heuristicLookup(str);
-        if (heuristicEntry) {
-            const heuristicSub = resolveSubstitution(heuristicEntry.id) || resolveSubstitution(heuristicEntry.icon);
-            if (heuristicSub) return heuristicSub;
-            if (iconExists(heuristicEntry.icon)) return heuristicEntry.icon;
         }
 
         // Give up
