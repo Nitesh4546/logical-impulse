@@ -237,7 +237,11 @@ RippleButton {
                 }
             }
             Loader { // Clipboard image preview
-                active: (root.cliphistRawString && Cliphist.entryIsImage(root.cliphistRawString)) || (root.entry && root.entry.sourcePath)
+                readonly property bool isImageEntry: !!((root.cliphistRawString && Cliphist.entryIsImage(root.cliphistRawString)) || (root.entry && root.entry.sourcePath))
+                active: isImageEntry
+                visible: isImageEntry
+                Layout.preferredHeight: isImageEntry ? (item ? item.implicitHeight : 0) : 0
+                Layout.maximumHeight: isImageEntry ? 140 : 0
                 sourceComponent: CliphistImage {
                     Layout.fillWidth: true
                     entry: root.cliphistRawString

@@ -42,26 +42,38 @@ Rectangle {
         return image.implicitHeight > 0 ? image.implicitHeight : 0;
     }
     property real scale: {
+        if (imageWidth <= 0 || imageHeight <= 0 || root.maxWidth <= 0 || root.maxHeight <= 0)
+            return 1;
         return Math.min(root.maxWidth / imageWidth, root.maxHeight / imageHeight, 1);
     }
 
     color: Appearance.colors.colLayer1
     radius: Appearance.rounding.small
-    implicitHeight: imageHeight * scale
-    implicitWidth: imageWidth * scale
+    implicitHeight: (imageHeight > 0 ? imageHeight * scale : 0)
+    implicitWidth: (imageWidth > 0 ? imageWidth * scale : 0)
 
-    Component.onCompleted: {
-        if (!root.sourcePath) {
+    function ensureDecoded() {
+        if (root.sourcePath) {
+            root.source = root.sourcePath;
+            return;
+        }
+        if (root.entryNumber > 0 && root.entry) {
+            root.source = "";
+            decodeImageProcess.running = false;
             decodeImageProcess.running = true;
         }
     }
 
+    Component.onCompleted: root.ensureDecoded()
+    onEntryNumberChanged: root.ensureDecoded()
+    onSourcePathChanged: root.ensureDecoded()
+
     Process {
         id: decodeImageProcess
-        command: ["bash", "-c", `[ -f ${imageDecodeFilePath} ] || echo '${StringUtils.shellSingleQuoteEscape(root.entry)}' | ${Cliphist.cliphistBinary} decode > '${imageDecodeFilePath}'`]
+        command: ["bash", "-c", `mkdir -p '${StringUtils.shellSingleQuoteEscape(root.imageDecodePath)}' && { [ -s '${StringUtils.shellSingleQuoteEscape(root.imageDecodeFilePath)}' ] || printf '%s' '${StringUtils.shellSingleQuoteEscape(root.entry)}' | ${Cliphist.cliphistBinary} decode > '${StringUtils.shellSingleQuoteEscape(root.imageDecodeFilePath)}'; }`]
         onExited: (exitCode, exitStatus) => {
             if (exitCode === 0) {
-                root.source = imageDecodeFilePath;
+                root.source = root.imageDecodeFilePath;
             } else {
                 console.error("[CliphistImage] Failed to decode image for entry:", root.entry);
                 root.source = "";
@@ -70,8 +82,8 @@ Rectangle {
     }
 
     Component.onDestruction: {
-        if (!root.sourcePath) {
-            Quickshell.execDetached(["bash", "-c", `[ -f '${imageDecodeFilePath}' ] && rm -f '${imageDecodeFilePath}'`]);
+        if (!root.sourcePath && root.entryNumber > 0) {
+            Quickshell.execDetached(["bash", "-c", `rm -f '${StringUtils.shellSingleQuoteEscape(root.imageDecodeFilePath)}'`]);
         }
     }
 
@@ -88,7 +100,7 @@ Rectangle {
         id: image
         anchors.fill: parent
 
-        source: Qt.resolvedUrl(root.source)
+        source: root.source ? Qt.resolvedUrl(root.source) : ""
         fillMode: Image.PreserveAspectFit
         antialiasing: true
         asynchronous: true
