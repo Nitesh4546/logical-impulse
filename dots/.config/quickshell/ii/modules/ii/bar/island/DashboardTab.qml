@@ -1001,11 +1001,13 @@ Item {
 
                         StyledText {
                             Layout.fillWidth: true
+                            Layout.maximumWidth: parent.width
                             horizontalAlignment: Text.AlignHCenter
-                            text: mediaTile.hasMedia ? (mediaTile.activePlayer?.trackTitle || Translation.tr("Playing")) : Translation.tr("No media playing")
+                            text: mediaTile.hasMedia ? (StringUtils.cleanMusicTitle(mediaTile.activePlayer?.trackTitle) || Translation.tr("Playing")) : Translation.tr("No media playing")
                             font.pixelSize: Appearance.font.pixelSize.small
                             font.weight: Font.Bold
                             color: Appearance.colors.colOnLayer1
+                            maximumLineCount: 1
                             elide: Text.ElideRight
                         }
 
