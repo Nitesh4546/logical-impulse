@@ -10,6 +10,7 @@ pragma ComponentBehavior: Bound
 Singleton {
     id: root
     property bool barOpen: true
+    property bool barShowing: true
     property bool cheatsheetOpen: false
     signal openCheatsheetTab(int tabIndex)
     property bool crosshairOpen: false

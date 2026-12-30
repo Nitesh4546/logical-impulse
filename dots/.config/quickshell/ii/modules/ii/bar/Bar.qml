@@ -42,7 +42,7 @@ Scope {
                 readonly property bool gameModeAutoHide: GameMode.active && (Config.options?.gameMode?.autoHideBar ?? true)
                 readonly property bool effectiveAutoHide: barRoot.gameModeAutoHide || (Config?.options.bar.autoHide.enable ?? false)
                 readonly property bool effectivePushWindows: barRoot.gameModeAutoHide ? false : (Config?.options.bar.autoHide.pushWindows ?? false)
-                readonly property bool effectiveHoverReveal: barRoot.gameModeAutoHide ? (Config.options?.gameMode?.barHoverReveal ?? false) : true
+                readonly property bool effectiveHoverReveal: Config.options?.bar?.autoHide?.hoverReveal ?? true
                 readonly property int effectiveHoverRegionWidth: barRoot.effectiveHoverReveal ? (Config.options.bar.autoHide.hoverRegionWidth ?? 2) : 0
 
                 Timer {
@@ -50,6 +50,9 @@ Scope {
                     interval: (Config?.options.bar.autoHide.showWhenPressingSuper.delay ?? 100)
                     repeat: false
                     onTriggered: {
+                        if (!GlobalStates.superDown || !GlobalStates.superReleaseMightTrigger || GlobalStates.regionSelectorOpen || GlobalStates.screenLocked || GlobalStates.sessionOpen) {
+                            return;
+                        }
                         barRoot.superShow = true
                         if (barRoot.effectiveAutoHide) {
                             GlobalStates.superReleaseMightTrigger = false
@@ -58,6 +61,17 @@ Scope {
                 }
                 Connections {
                     target: GlobalStates
+                    function onSuperReleaseMightTriggerChanged() {
+                        if (!GlobalStates.superReleaseMightTrigger) {
+                            showBarTimer.stop();
+                        }
+                    }
+                    function onRegionSelectorOpenChanged() {
+                        if (GlobalStates.regionSelectorOpen) {
+                            showBarTimer.stop();
+                            barRoot.superShow = false;
+                        }
+                    }
                     function onSuperDownChanged() {
                         if (!(barRoot.gameModeAutoHide || Config?.options.bar.autoHide.showWhenPressingSuper.enable)) return;
                         if (GlobalStates.superDown) showBarTimer.restart();
@@ -104,7 +118,10 @@ Scope {
                                 inside = false;
                             }
                             if (inside) {
+                                hoverLeaveHideTimer.stop();
                                 barRoot.keepOpenOnHover = true;
+                            } else {
+                                barRoot.keepOpenOnHover = false;
                             }
                             barRoot.superShow = false;
                             barRoot.activeWindowShowHold = false;
@@ -117,6 +134,13 @@ Scope {
                 property bool activeWindowTouchesBar: true
                 property bool activeWindowShowHold: false
                 property bool mustShow: (barRoot.effectiveHoverReveal && hoverRegion.containsMouse) || superShow || keepOpenOnHover || (TrayService.openMenuCount > 0) || (GlobalStates.openBarPopupCount > 0) || isActiveWorkspaceEmpty || specialWorkspaceOpen || (barRoot.effectiveAutoHide && !barRoot.isFullscreen && (!barRoot.activeWindowTouchesBar || barRoot.activeWindowShowHold))
+                onMustShowChanged: {
+                    if (!barRoot.effectiveAutoHide) {
+                        GlobalStates.barShowing = true;
+                    } else {
+                        GlobalStates.barShowing = barRoot.mustShow;
+                    }
+                }
 
                 onActiveWindowTouchesBarChanged: {
                     if (!barRoot.effectiveAutoHide || barRoot.isFullscreen) {
@@ -338,12 +362,29 @@ Scope {
                     GlobalFocusGrab.removePersistent(barRoot);
                 }
 
+                Timer {
+                    id: hoverLeaveHideTimer
+                    interval: 450
+                    repeat: false
+                    onTriggered: {
+                        if (hoverRegion.containsMouse) return;
+                        // Double-check physical cursor position so hovering child controls or a brief slip never hides the bar
+                        checkCursorInBarProc.running = false;
+                        checkCursorInBarProc.running = true;
+                    }
+                }
+
                 MouseArea  {
                     id: hoverRegion
                     hoverEnabled: barRoot.effectiveHoverReveal || barRoot.superShow || barRoot.keepOpenOnHover || barRoot.activeWindowShowHold
                     onContainsMouseChanged: {
-                        if (!containsMouse && barRoot.keepOpenOnHover) {
-                            barRoot.keepOpenOnHover = false;
+                        if (containsMouse) {
+                            hoverLeaveHideTimer.stop();
+                            if (barRoot.superShow || barRoot.activeWindowShowHold) {
+                                barRoot.keepOpenOnHover = true;
+                            }
+                        } else if (barRoot.keepOpenOnHover) {
+                            hoverLeaveHideTimer.restart();
                         }
                     }
                     anchors {
