@@ -1,12 +1,228 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls
+import QtQuick.Dialogs
 import Quickshell.Io
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 
 ContentPage {
+    id: interfacePage
     forceWidth: true
+
+    FileDialog {
+        id: fontFileDialog
+        title: Translation.tr("Import font file or archive")
+        nameFilters: [
+            Translation.tr("Fonts & archives (*.ttf *.otf *.ttc *.woff *.woff2 *.zip *.tar.gz *.tgz *.tar.xz *.txz *.tar.bz2 *.tbz2 *.tar)"),
+            Translation.tr("All files (*)")
+        ]
+        onAccepted: SystemThemeService.importFont(selectedFile.toString())
+    }
+
+    FolderDialog {
+        id: fontFolderDialog
+        title: Translation.tr("Import font folder")
+        onAccepted: SystemThemeService.importFont(selectedFolder.toString())
+    }
+
+    component FontPickerDropdown: ComboBox {
+        id: fpCombo
+        property string currentFamily: ""
+        signal familySelected(string family)
+
+        Layout.fillWidth: true
+        implicitHeight: 42
+        model: SystemThemeService.fontFamilies.length > 0
+            ? SystemThemeService.fontFamilies
+            : (currentFamily.length > 0 ? [currentFamily] : [])
+
+        currentIndex: {
+            const m = fpCombo.model;
+            if (!m || !m.length) return -1;
+            const target = fpCombo.currentFamily;
+            for (let i = 0; i < m.length; ++i) {
+                if (m[i] === target) return i;
+            }
+            return -1;
+        }
+
+        onActivated: (idx) => {
+            const fam = fpCombo.textAt(idx);
+            if (fam && fam.length > 0) {
+                fpCombo.familySelected(fam);
+            }
+        }
+
+        background: Rectangle {
+            radius: Appearance.rounding.small
+            color: fpCombo.hovered ? Appearance.colors.colLayer2Hover : Appearance.colors.colLayer2
+            border.width: fpCombo.popup.visible ? 1.5 : 1
+            border.color: fpCombo.popup.visible
+                ? Appearance.colors.colPrimary
+                : Appearance.colors.colLayer0Border
+        }
+
+        indicator: MaterialSymbol {
+            x: fpCombo.width - width - 12
+            y: fpCombo.height / 2 - height / 2
+            text: fpCombo.popup.visible ? "expand_less" : "expand_more"
+            iconSize: 20
+            color: Appearance.colors.colSubtext
+        }
+
+        contentItem: RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 10
+            anchors.rightMargin: 36
+            spacing: 10
+
+            Rectangle {
+                width: 28; height: 26; radius: 6
+                color: Appearance.colors.colLayer1
+
+                StyledText {
+                    anchors.centerIn: parent
+                    text: "Aa"
+                    font.family: fpCombo.currentFamily || Appearance.font.family.main
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                    color: Appearance.colors.colPrimary
+                }
+            }
+
+            StyledText {
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                text: fpCombo.currentFamily.length > 0
+                    ? fpCombo.currentFamily
+                    : Translation.tr("Select font...")
+                font.family: fpCombo.currentFamily || Appearance.font.family.main
+                font.pixelSize: Appearance.font.pixelSize.small
+                color: fpCombo.currentFamily.length > 0
+                    ? Appearance.colors.colOnLayer1
+                    : Appearance.colors.colSubtext
+            }
+        }
+
+        popup: Popup {
+            y: fpCombo.height + 4
+            width: fpCombo.width
+            implicitHeight: Math.min(320, fontListView.contentHeight + 12)
+            padding: 6
+
+            background: Rectangle {
+                radius: Appearance.rounding.small
+                color: {
+                    const c = Qt.color(Appearance.m3colors.m3surfaceContainerHigh ?? Appearance.m3colors.m3surfaceContainer);
+                    return Qt.rgba(c.r, c.g, c.b, 1.0);
+                }
+                border.width: 1
+                border.color: Appearance.colors.colOutlineVariant
+            }
+
+            contentItem: ListView {
+                id: fontListView
+                clip: true
+                implicitHeight: contentHeight
+                model: fpCombo.popup.visible ? fpCombo.delegateModel : null
+                currentIndex: fpCombo.highlightedIndex
+                ScrollBar.vertical: StyledScrollBar {}
+            }
+        }
+
+        delegate: ItemDelegate {
+            id: fpItem
+            required property int index
+            required property var modelData
+            readonly property bool isSelected: String(modelData) === fpCombo.currentFamily
+
+            width: fpCombo.popup.width - 12
+            height: 38
+            highlighted: fpCombo.highlightedIndex === index
+
+            background: Rectangle {
+                radius: Appearance.rounding.small
+                color: fpItem.isSelected
+                    ? Appearance.colors.colPrimaryContainer
+                    : (fpItem.hovered ? Appearance.colors.colLayer2Hover : "transparent")
+            }
+
+            contentItem: RowLayout {
+                spacing: 10
+
+                Rectangle {
+                    width: 28; height: 24; radius: 6
+                    color: fpItem.isSelected
+                        ? Appearance.colors.colLayer1
+                        : Appearance.colors.colLayer2
+
+                    StyledText {
+                        anchors.centerIn: parent
+                        text: "Aa"
+                        font.family: String(fpItem.modelData)
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                        color: fpItem.isSelected
+                            ? Appearance.colors.colPrimary
+                            : Appearance.colors.colSubtext
+                    }
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    text: String(fpItem.modelData)
+                    font.family: String(fpItem.modelData)
+                    font.pixelSize: Appearance.font.pixelSize.small
+                    font.weight: fpItem.isSelected ? Font.DemiBold : Font.Normal
+                    color: fpItem.isSelected
+                        ? Appearance.colors.colOnPrimaryContainer
+                        : Appearance.colors.colOnLayer1
+                }
+
+                MaterialSymbol {
+                    visible: fpItem.isSelected
+                    text: "check"
+                    iconSize: 16
+                    color: Appearance.colors.colPrimary
+                }
+            }
+        }
+    }
+
+    FileDialog {
+        id: cursorArchiveDialog
+        title: Translation.tr("Import cursor theme archive")
+        nameFilters: [
+            Translation.tr("Theme archives (*.tar.gz *.tgz *.tar.xz *.txz *.tar.bz2 *.tbz2 *.tar *.zip)"),
+            Translation.tr("All files (*)")
+        ]
+        onAccepted: SystemThemeService.importTheme("cursor", selectedFile.toString())
+    }
+
+    FolderDialog {
+        id: cursorFolderDialog
+        title: Translation.tr("Import cursor theme folder")
+        onAccepted: SystemThemeService.importTheme("cursor", selectedFolder.toString())
+    }
+
+    FileDialog {
+        id: iconArchiveDialog
+        title: Translation.tr("Import icon theme archive")
+        nameFilters: [
+            Translation.tr("Theme archives (*.tar.gz *.tgz *.tar.xz *.txz *.tar.bz2 *.tbz2 *.tar *.zip)"),
+            Translation.tr("All files (*)")
+        ]
+        onAccepted: SystemThemeService.importTheme("icon", selectedFile.toString())
+    }
+
+    FolderDialog {
+        id: iconFolderDialog
+        title: Translation.tr("Import icon theme folder")
+        onAccepted: SystemThemeService.importTheme("icon", selectedFolder.toString())
+    }
 
     ContentSection {
         icon: "gamepad"
@@ -961,21 +1177,489 @@ ContentPage {
     }
 
     ContentSection {
+        icon: "palette"
+        title: Translation.tr("Cursor & Icon Themes")
+
+        StyledText {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            font.pixelSize: Appearance.font.pixelSize.smaller
+            color: Appearance.colors.colSubtext
+            text: Translation.tr("Managed independently of KDE settings. Applied to Hyprland, GTK, and Qt apps and re-applied on startup.")
+        }
+
+        // Status message banner
+        Rectangle {
+            visible: SystemThemeService.statusMessage.length > 0
+            Layout.fillWidth: true
+            implicitHeight: themeStatusRow.implicitHeight + 14
+            radius: Appearance.rounding.small
+            color: SystemThemeService.statusIsError
+                ? Appearance.colors.colErrorContainer
+                : Appearance.colors.colPrimaryContainer
+
+            RowLayout {
+                id: themeStatusRow
+                anchors.fill: parent
+                anchors.margins: 8
+                spacing: 8
+
+                MaterialSymbol {
+                    text: SystemThemeService.statusIsError ? "error" : "check_circle"
+                    iconSize: 16
+                    color: SystemThemeService.statusIsError
+                        ? Appearance.colors.colOnErrorContainer
+                        : Appearance.colors.colOnPrimaryContainer
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: SystemThemeService.statusIsError
+                        ? Appearance.colors.colOnErrorContainer
+                        : Appearance.colors.colOnPrimaryContainer
+                    text: SystemThemeService.statusMessage
+                }
+
+                RippleButton {
+                    implicitWidth: 22
+                    implicitHeight: 22
+                    padding: 0
+                    buttonRadius: Appearance.rounding.full
+                    onClicked: SystemThemeService.statusMessage = ""
+                    contentItem: MaterialSymbol {
+                        anchors.centerIn: parent
+                        text: "close"
+                        iconSize: 14
+                        color: SystemThemeService.statusIsError
+                            ? Appearance.colors.colOnErrorContainer
+                            : Appearance.colors.colOnPrimaryContainer
+                    }
+                }
+            }
+        }
+
+        // Mouse Cursor Theme
+        ContentSubsection {
+            title: Translation.tr("Mouse cursor style")
+            tooltip: Translation.tr("Select or import a cursor theme")
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                RippleButtonWithIcon {
+                    materialIcon: "upload_file"
+                    mainText: Translation.tr("Import archive")
+                    buttonRadius: Appearance.rounding.full
+                    implicitHeight: 32
+                    onClicked: cursorArchiveDialog.open()
+                }
+
+                RippleButtonWithIcon {
+                    materialIcon: "folder_open"
+                    mainText: Translation.tr("Import folder")
+                    buttonRadius: Appearance.rounding.full
+                    implicitHeight: 32
+                    onClicked: cursorFolderDialog.open()
+                }
+
+                Item { Layout.fillWidth: true }
+
+                RippleButtonWithIcon {
+                    materialIcon: "refresh"
+                    mainText: Translation.tr("Refresh")
+                    buttonRadius: Appearance.rounding.full
+                    implicitHeight: 32
+                    onClicked: SystemThemeService.refresh()
+                }
+            }
+
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 2
+                columnSpacing: 8
+                rowSpacing: 8
+
+                Repeater {
+                    model: SystemThemeService.cursorThemes
+
+                    delegate: Rectangle {
+                        id: cursorCard
+                        required property var modelData
+                        readonly property bool selected: SystemThemeService.currentCursorTheme === modelData.name
+
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 0
+                        implicitHeight: 54
+                        radius: Appearance.rounding.small
+                        color: cursorCard.selected
+                            ? Appearance.colors.colPrimaryContainer
+                            : (cursorMouse.containsMouse ? Appearance.colors.colLayer2Hover : Appearance.colors.colLayer2)
+                        border.width: cursorCard.selected ? 1.5 : 1
+                        border.color: cursorCard.selected
+                            ? Appearance.colors.colPrimary
+                            : Appearance.colors.colLayer0Border
+
+                        Behavior on color { ColorAnimation { duration: 120 } }
+
+                        MouseArea {
+                            id: cursorMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: SystemThemeService.applyCursor(cursorCard.modelData.name, SystemThemeService.currentCursorSize)
+                        }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            spacing: 10
+
+                            // Real cursor preview icon container
+                            Rectangle {
+                                width: 34; height: 34; radius: 8
+                                color: cursorCard.selected
+                                    ? Appearance.colors.colLayer1
+                                    : Appearance.colors.colLayer1
+
+                                Image {
+                                    id: cursorPreviewImg
+                                    anchors.centerIn: parent
+                                    width: 24; height: 24
+                                    source: cursorCard.modelData.previewUrl || ""
+                                    fillMode: Image.PreserveAspectFit
+                                    smooth: true
+                                    visible: status === Image.Ready
+                                }
+
+                                MaterialSymbol {
+                                    anchors.centerIn: parent
+                                    visible: cursorPreviewImg.status !== Image.Ready
+                                    text: "arrow_selector_tool"
+                                    iconSize: 20
+                                    color: cursorCard.selected
+                                        ? Appearance.colors.colPrimary
+                                        : Appearance.colors.colSubtext
+                                }
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 1
+
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    text: cursorCard.modelData.displayName || cursorCard.modelData.name
+                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    font.weight: cursorCard.selected ? Font.DemiBold : Font.Medium
+                                    color: cursorCard.selected
+                                        ? Appearance.colors.colOnPrimaryContainer
+                                        : Appearance.colors.colOnLayer1
+                                }
+
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    text: cursorCard.modelData.userInstalled ? Translation.tr("Custom") : Translation.tr("System")
+                                    font.pixelSize: 10
+                                    color: cursorCard.selected
+                                        ? Appearance.colors.colOnPrimaryContainer
+                                        : Appearance.colors.colSubtext
+                                    opacity: 0.78
+                                }
+                            }
+
+                            RippleButton {
+                                visible: Boolean(cursorCard.modelData.userInstalled)
+                                implicitWidth: 26; implicitHeight: 26
+                                padding: 0
+                                buttonRadius: Appearance.rounding.full
+                                onClicked: SystemThemeService.deleteTheme(cursorCard.modelData.name)
+                                contentItem: MaterialSymbol {
+                                    anchors.centerIn: parent
+                                    text: "delete"
+                                    iconSize: 15
+                                    color: Appearance.colors.colError
+                                }
+                                StyledToolTip { text: Translation.tr("Delete custom theme") }
+                            }
+
+                            MaterialSymbol {
+                                visible: cursorCard.selected
+                                text: "check_circle"
+                                iconSize: 18
+                                color: Appearance.colors.colPrimary
+                            }
+                        }
+                    }
+                }
+            }
+
+            ConfigSpinBox {
+                icon: "open_in_full"
+                text: Translation.tr("Cursor size")
+                value: SystemThemeService.currentCursorSize
+                from: 16
+                to: 64
+                stepSize: 2
+                onValueChanged: {
+                    if (value !== SystemThemeService.currentCursorSize && SystemThemeService.currentCursorTheme.length > 0) {
+                        SystemThemeService.applyCursor(SystemThemeService.currentCursorTheme, value);
+                    } else if (value !== SystemThemeService.currentCursorSize) {
+                        SystemThemeService.currentCursorSize = value;
+                    }
+                }
+            }
+        }
+
+        // App Icon Theme
+        ContentSubsection {
+            title: Translation.tr("App icon style")
+            tooltip: Translation.tr("Select or import an icon theme")
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                RippleButtonWithIcon {
+                    materialIcon: "upload_file"
+                    mainText: Translation.tr("Import archive")
+                    buttonRadius: Appearance.rounding.full
+                    implicitHeight: 32
+                    onClicked: iconArchiveDialog.open()
+                }
+
+                RippleButtonWithIcon {
+                    materialIcon: "folder_open"
+                    mainText: Translation.tr("Import folder")
+                    buttonRadius: Appearance.rounding.full
+                    implicitHeight: 32
+                    onClicked: iconFolderDialog.open()
+                }
+
+                Item { Layout.fillWidth: true }
+            }
+
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 2
+                columnSpacing: 8
+                rowSpacing: 8
+
+                Repeater {
+                    model: SystemThemeService.iconThemes
+
+                    delegate: Rectangle {
+                        id: iconCard
+                        required property var modelData
+                        readonly property bool selected: SystemThemeService.currentIconTheme === modelData.name
+
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 0
+                        implicitHeight: 54
+                        radius: Appearance.rounding.small
+                        color: iconCard.selected
+                            ? Appearance.colors.colPrimaryContainer
+                            : (iconMouse.containsMouse ? Appearance.colors.colLayer2Hover : Appearance.colors.colLayer2)
+                        border.width: iconCard.selected ? 1.5 : 1
+                        border.color: iconCard.selected
+                            ? Appearance.colors.colPrimary
+                            : Appearance.colors.colLayer0Border
+
+                        Behavior on color { ColorAnimation { duration: 120 } }
+
+                        MouseArea {
+                            id: iconMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: SystemThemeService.applyIcon(iconCard.modelData.name)
+                        }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            spacing: 10
+
+                            // Real sample icon preview container
+                            Rectangle {
+                                width: 34; height: 34; radius: 8
+                                color: Appearance.colors.colLayer1
+
+                                Image {
+                                    id: iconPreviewImg
+                                    anchors.centerIn: parent
+                                    width: 24; height: 24
+                                    source: iconCard.modelData.previewUrl || ""
+                                    fillMode: Image.PreserveAspectFit
+                                    smooth: true
+                                    sourceSize: Qt.size(48, 48)
+                                    visible: status === Image.Ready
+                                }
+
+                                MaterialSymbol {
+                                    anchors.centerIn: parent
+                                    visible: iconPreviewImg.status !== Image.Ready
+                                    text: "apps"
+                                    iconSize: 20
+                                    color: iconCard.selected
+                                        ? Appearance.colors.colPrimary
+                                        : Appearance.colors.colSubtext
+                                }
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 1
+
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    text: iconCard.modelData.displayName || iconCard.modelData.name
+                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    font.weight: iconCard.selected ? Font.DemiBold : Font.Medium
+                                    color: iconCard.selected
+                                        ? Appearance.colors.colOnPrimaryContainer
+                                        : Appearance.colors.colOnLayer1
+                                }
+
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    text: iconCard.modelData.userInstalled ? Translation.tr("Custom") : Translation.tr("System")
+                                    font.pixelSize: 10
+                                    color: iconCard.selected
+                                        ? Appearance.colors.colOnPrimaryContainer
+                                        : Appearance.colors.colSubtext
+                                    opacity: 0.78
+                                }
+                            }
+
+                            RippleButton {
+                                visible: Boolean(iconCard.modelData.userInstalled)
+                                implicitWidth: 26; implicitHeight: 26
+                                padding: 0
+                                buttonRadius: Appearance.rounding.full
+                                onClicked: SystemThemeService.deleteTheme(iconCard.modelData.name)
+                                contentItem: MaterialSymbol {
+                                    anchors.centerIn: parent
+                                    text: "delete"
+                                    iconSize: 15
+                                    color: Appearance.colors.colError
+                                }
+                                StyledToolTip { text: Translation.tr("Delete custom theme") }
+                            }
+
+                            MaterialSymbol {
+                                visible: iconCard.selected
+                                text: "check_circle"
+                                iconSize: 18
+                                color: Appearance.colors.colPrimary
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    ContentSection {
         icon: "text_format"
         title: Translation.tr("Fonts")
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            RippleButtonWithIcon {
+                materialIcon: "upload_file"
+                mainText: Translation.tr("Import font / archive")
+                buttonRadius: Appearance.rounding.full
+                implicitHeight: 32
+                onClicked: fontFileDialog.open()
+            }
+
+            RippleButtonWithIcon {
+                materialIcon: "folder_open"
+                mainText: Translation.tr("Import folder")
+                buttonRadius: Appearance.rounding.full
+                implicitHeight: 32
+                onClicked: fontFolderDialog.open()
+            }
+
+            Item { Layout.fillWidth: true }
+
+            RippleButtonWithIcon {
+                materialIcon: "refresh"
+                mainText: Translation.tr("Refresh")
+                buttonRadius: Appearance.rounding.full
+                implicitHeight: 32
+                onClicked: SystemThemeService.refreshFonts()
+            }
+        }
+
+        // Font import status banner
+        Rectangle {
+            visible: SystemThemeService.fontStatusMessage.length > 0
+            Layout.fillWidth: true
+            implicitHeight: fontStatusRow.implicitHeight + 14
+            radius: Appearance.rounding.small
+            color: SystemThemeService.fontStatusIsError
+                ? Appearance.colors.colErrorContainer
+                : Appearance.colors.colPrimaryContainer
+
+            RowLayout {
+                id: fontStatusRow
+                anchors.fill: parent
+                anchors.margins: 8
+                spacing: 8
+
+                MaterialSymbol {
+                    text: SystemThemeService.fontStatusIsError ? "error" : "check_circle"
+                    iconSize: 16
+                    color: SystemThemeService.fontStatusIsError
+                        ? Appearance.colors.colOnErrorContainer
+                        : Appearance.colors.colOnPrimaryContainer
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: SystemThemeService.fontStatusIsError
+                        ? Appearance.colors.colOnErrorContainer
+                        : Appearance.colors.colOnPrimaryContainer
+                    text: SystemThemeService.fontStatusMessage
+                }
+
+                RippleButton {
+                    implicitWidth: 22
+                    implicitHeight: 22
+                    padding: 0
+                    buttonRadius: Appearance.rounding.full
+                    onClicked: SystemThemeService.fontStatusMessage = ""
+                    contentItem: MaterialSymbol {
+                        anchors.centerIn: parent
+                        text: "close"
+                        iconSize: 14
+                        color: SystemThemeService.fontStatusIsError
+                            ? Appearance.colors.colOnErrorContainer
+                            : Appearance.colors.colOnPrimaryContainer
+                    }
+                }
+            }
+        }
 
         ContentSubsection {
             title: Translation.tr("Main font")
             tooltip: Translation.tr("Used for general UI text")
 
-            MaterialTextArea {
-                Layout.fillWidth: true
-                placeholderText: Translation.tr("Font family name (e.g., Google Sans Flex)")
-                text: Config.options.appearance.fonts.main
-                wrapMode: TextEdit.NoWrap
-                onTextChanged: {
-                    Config.options.appearance.fonts.main = text;
-                }
+            FontPickerDropdown {
+                currentFamily: Config.options.appearance.fonts.main
+                onFamilySelected: fam => Config.options.appearance.fonts.main = fam
             }
         }
 
@@ -983,14 +1667,9 @@ ContentPage {
             title: Translation.tr("Numbers font")
             tooltip: Translation.tr("Used for displaying numbers")
 
-            MaterialTextArea {
-                Layout.fillWidth: true
-                placeholderText: Translation.tr("Font family name")
-                text: Config.options.appearance.fonts.numbers
-                wrapMode: TextEdit.NoWrap
-                onTextChanged: {
-                    Config.options.appearance.fonts.numbers = text;
-                }
+            FontPickerDropdown {
+                currentFamily: Config.options.appearance.fonts.numbers
+                onFamilySelected: fam => Config.options.appearance.fonts.numbers = fam
             }
         }
 
@@ -998,14 +1677,9 @@ ContentPage {
             title: Translation.tr("Title font")
             tooltip: Translation.tr("Used for headings and titles")
 
-            MaterialTextArea {
-                Layout.fillWidth: true
-                placeholderText: Translation.tr("Font family name")
-                text: Config.options.appearance.fonts.title
-                wrapMode: TextEdit.NoWrap
-                onTextChanged: {
-                    Config.options.appearance.fonts.title = text;
-                }
+            FontPickerDropdown {
+                currentFamily: Config.options.appearance.fonts.title
+                onFamilySelected: fam => Config.options.appearance.fonts.title = fam
             }
         }
 
@@ -1013,14 +1687,9 @@ ContentPage {
             title: Translation.tr("Monospace font")
             tooltip: Translation.tr("Used for code and terminal")
 
-            MaterialTextArea {
-                Layout.fillWidth: true
-                placeholderText: Translation.tr("Font family name (e.g., JetBrains Mono NF)")
-                text: Config.options.appearance.fonts.monospace
-                wrapMode: TextEdit.NoWrap
-                onTextChanged: {
-                    Config.options.appearance.fonts.monospace = text;
-                }
+            FontPickerDropdown {
+                currentFamily: Config.options.appearance.fonts.monospace
+                onFamilySelected: fam => Config.options.appearance.fonts.monospace = fam
             }
         }
 
@@ -1028,14 +1697,9 @@ ContentPage {
             title: Translation.tr("Nerd font icons")
             tooltip: Translation.tr("Font used for Nerd Font icons")
 
-            MaterialTextArea {
-                Layout.fillWidth: true
-                placeholderText: Translation.tr("Font family name (e.g., JetBrains Mono NF)")
-                text: Config.options.appearance.fonts.iconNerd
-                wrapMode: TextEdit.NoWrap
-                onTextChanged: {
-                    Config.options.appearance.fonts.iconNerd = text;
-                }
+            FontPickerDropdown {
+                currentFamily: Config.options.appearance.fonts.iconNerd
+                onFamilySelected: fam => Config.options.appearance.fonts.iconNerd = fam
             }
         }
 
@@ -1043,14 +1707,9 @@ ContentPage {
             title: Translation.tr("Reading font")
             tooltip: Translation.tr("Used for reading large blocks of text")
 
-            MaterialTextArea {
-                Layout.fillWidth: true
-                placeholderText: Translation.tr("Font family name (e.g., Readex Pro)")
-                text: Config.options.appearance.fonts.reading
-                wrapMode: TextEdit.NoWrap
-                onTextChanged: {
-                    Config.options.appearance.fonts.reading = text;
-                }
+            FontPickerDropdown {
+                currentFamily: Config.options.appearance.fonts.reading
+                onFamilySelected: fam => Config.options.appearance.fonts.reading = fam
             }
         }
 
@@ -1058,14 +1717,9 @@ ContentPage {
             title: Translation.tr("Expressive font")
             tooltip: Translation.tr("Used for decorative/expressive text")
 
-            MaterialTextArea {
-                Layout.fillWidth: true
-                placeholderText: Translation.tr("Font family name (e.g., Space Grotesk)")
-                text: Config.options.appearance.fonts.expressive
-                wrapMode: TextEdit.NoWrap
-                onTextChanged: {
-                    Config.options.appearance.fonts.expressive = text;
-                }
+            FontPickerDropdown {
+                currentFamily: Config.options.appearance.fonts.expressive
+                onFamilySelected: fam => Config.options.appearance.fonts.expressive = fam
             }
         }
     }
