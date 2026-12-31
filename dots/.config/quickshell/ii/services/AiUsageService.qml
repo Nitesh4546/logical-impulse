@@ -291,11 +291,38 @@ Singleton {
     readonly property string scriptPath: Quickshell.shellPath("scripts/ai/ai_usage.py").replace(/^file:\/\//, "")
     readonly property string cachePath: `${Quickshell.env("HOME")}/.local/state/quickshell/user/ai_usage_cache.json`
 
+    function _isTransientError(entry) {
+        const msg = `${entry?.error || ""} ${entry?.note || ""}`.toLowerCase();
+        return /timed?\s*out|timeout|delay|network|connection|unreachable|econn|temporary|rate\s*limit|try again|http\s*5\d\d|fetch\s*failed/.test(msg);
+    }
+
+    function _hasLiveData(entry) {
+        return entry && entry.status === "live" && (
+            (entry.fiveHour && entry.fiveHour.percentLeft !== undefined && entry.fiveHour.percentLeft !== null) ||
+            (entry.weekly && entry.weekly.percentLeft !== undefined && entry.weekly.percentLeft !== null)
+        );
+    }
+
     function applyPayload(text) {
         try {
             const data = JSON.parse(text);
             if (data && Array.isArray(data.providers) && data.providers.length > 0) {
-                root.providers = data.providers;
+                const prevById = {};
+                const cur = root.providers || [];
+                for (let i = 0; i < cur.length; ++i) {
+                    if (cur[i] && cur[i].id) prevById[String(cur[i].id)] = cur[i];
+                }
+                const merged = [];
+                for (let i = 0; i < data.providers.length; ++i) {
+                    const next = data.providers[i];
+                    const prev = next && next.id ? prevById[String(next.id)] : null;
+                    if (next && next.status !== "live" && root._hasLiveData(prev) && (root._isTransientError(next) || (next.error && String(next.error).length > 0))) {
+                        merged.push(Object.assign({}, prev, { error: "" }));
+                    } else {
+                        merged.push(next);
+                    }
+                }
+                root.providers = merged;
             }
             if (data && data.updatedAt) {
                 root.lastUpdated = String(data.updatedAt);
