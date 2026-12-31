@@ -96,20 +96,33 @@ Item {
         return assigned;
     }
 
+    readonly property var reusableItemIds: ["dot"]
+
+    function isReusableItem(itemId) {
+        return pillsConfigRoot.reusableItemIds.includes(itemId);
+    }
+
     function getUnassignedItems() {
         const assigned = getAssignedItemIds();
-        return allKnownItems.filter(item => !assigned.includes(item.id));
+        return allKnownItems.filter(item => isReusableItem(item.id) || !assigned.includes(item.id));
     }
 
     function updateCapsules(newList) {
         Config.options.bar.pills.capsules = newList;
     }
 
-    function moveItemToCapsule(itemId, targetCapsuleIndex) {
+    function moveItemToCapsule(itemId, targetCapsuleIndex, sourceCapsuleIndex, sourceItemIndex) {
         const caps = JSON.parse(JSON.stringify(Config.options.bar.pills.capsules ?? []));
-        // Remove from all capsules first
-        for (let c = 0; c < caps.length; ++c) {
-            caps[c].items = (caps[c].items ?? []).filter(id => id !== itemId);
+        const fromAssigned = (sourceCapsuleIndex !== undefined && sourceCapsuleIndex >= 0 && sourceItemIndex !== undefined && sourceItemIndex >= 0);
+        if (isReusableItem(itemId)) {
+            if (fromAssigned && caps[sourceCapsuleIndex] && Array.isArray(caps[sourceCapsuleIndex].items)) {
+                caps[sourceCapsuleIndex].items.splice(sourceItemIndex, 1);
+            }
+        } else {
+            // Remove non-reusable items from all capsules first
+            for (let c = 0; c < caps.length; ++c) {
+                caps[c].items = (caps[c].items ?? []).filter(id => id !== itemId);
+            }
         }
         if (targetCapsuleIndex >= 0 && targetCapsuleIndex < caps.length) {
             caps[targetCapsuleIndex].items.push(itemId);
@@ -117,10 +130,14 @@ Item {
         updateCapsules(caps);
     }
 
-    function removeItemFromCapsule(itemId) {
+    function removeItemFromCapsule(itemId, capsuleIndex, itemIndex) {
         const caps = JSON.parse(JSON.stringify(Config.options.bar.pills.capsules ?? []));
-        for (let c = 0; c < caps.length; ++c) {
-            caps[c].items = (caps[c].items ?? []).filter(id => id !== itemId);
+        if (capsuleIndex !== undefined && capsuleIndex >= 0 && itemIndex !== undefined && itemIndex >= 0 && caps[capsuleIndex] && Array.isArray(caps[capsuleIndex].items)) {
+            caps[capsuleIndex].items.splice(itemIndex, 1);
+        } else {
+            for (let c = 0; c < caps.length; ++c) {
+                caps[c].items = (caps[c].items ?? []).filter(id => id !== itemId);
+            }
         }
         updateCapsules(caps);
     }
@@ -413,7 +430,12 @@ Item {
                             anchors.fill: parent
                             keys: ["bar-item"]
                             onDropped: drop => {
-                                pillsConfigRoot.moveItemToCapsule(drop.source.itemId, capsuleCardDelegate.index);
+                                pillsConfigRoot.moveItemToCapsule(
+                                    drop.source.itemId,
+                                    capsuleCardDelegate.index,
+                                    drop.source.sourceCapsuleIndex,
+                                    drop.source.sourceItemIndex
+                                );
                             }
                         }
 
@@ -547,6 +569,8 @@ Item {
 
                                         readonly property var info: pillsConfigRoot.getItemInfo(itemChip.modelData)
                                         property string itemId: itemChip.modelData
+                                        property int sourceCapsuleIndex: capsuleCardDelegate.index
+                                        property int sourceItemIndex: itemChip.index
 
                                         width: chipRow.implicitWidth + 14
                                         height: 30
@@ -603,7 +627,7 @@ Item {
                                             // Remove item from capsule
                                             MouseArea {
                                                 implicitWidth: 16; implicitHeight: 16
-                                                onClicked: pillsConfigRoot.removeItemFromCapsule(itemChip.modelData)
+                                                onClicked: pillsConfigRoot.removeItemFromCapsule(itemChip.modelData, capsuleCardDelegate.index, itemChip.index)
                                                 MaterialSymbol { anchors.centerIn: parent; text: "close"; iconSize: 13; color: Appearance.colors.colOutline }
                                             }
                                         }
@@ -687,8 +711,9 @@ Item {
             }
         }
 
-        // Appearance
+        // Appearance (Pills style only)
         ContentSection {
+            visible: (Config.options?.bar?.style ?? "default") === "pills"
             icon: "palette"
             title: Translation.tr("Pills Appearance")
 
@@ -738,17 +763,11 @@ Item {
             }
         }
 
-        // Optional Features
+        // Optional Features (Pills style only)
         ContentSection {
+            visible: (Config.options?.bar?.style ?? "default") === "pills"
             icon: "extension"
             title: Translation.tr("Pills Features")
-
-            ConfigSwitch {
-                buttonIcon: "dynamic_feed"
-                text: Translation.tr("Dynamic Island (center capsule expands for media & alerts)")
-                checked: Config.options?.bar?.pills?.dynamicIsland ?? false
-                onCheckedChanged: Config.options.bar.pills.dynamicIsland = checked
-            }
 
             ConfigSwitch {
                 buttonIcon: "radio_button_checked"
@@ -781,6 +800,7 @@ Item {
 
         // Dynamic Island Section
         ContentSection {
+            visible: (Config.options?.bar?.style ?? "default") === "pills"
             icon: "dynamic_feed"
             title: Translation.tr("Dynamic Island")
 
@@ -789,6 +809,18 @@ Item {
                 text: Translation.tr("Enable Dynamic Island")
                 checked: Config.options?.bar?.island?.enable ?? false
                 onCheckedChanged: Config.options.bar.island.enable = checked
+            }
+
+            ColumnLayout {
+                visible: Config.options?.bar?.island?.enable ?? false
+                Layout.fillWidth: true
+                spacing: 12
+
+            ConfigSwitch {
+                buttonIcon: "dynamic_feed"
+                text: Translation.tr("Dynamic Island (center capsule expands for media & alerts)")
+                checked: Config.options?.bar?.pills?.dynamicIsland ?? false
+                onCheckedChanged: Config.options.bar.pills.dynamicIsland = checked
             }
 
             ConfigSwitch {
@@ -1144,6 +1176,7 @@ Item {
                         }
                     }
                 }
+            }
             }
         }
     }

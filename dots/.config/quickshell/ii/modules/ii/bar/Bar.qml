@@ -9,6 +9,7 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.functions
 
 Scope {
     id: bar
@@ -285,8 +286,12 @@ Scope {
                     }
                 }
                 exclusionMode: ExclusionMode.Ignore
-                readonly property real effectiveBaseHeight: Config.options?.bar?.pills?.height ?? Appearance.sizes.baseBarHeight
-                readonly property int effectiveEdgeMargin: Config.options?.bar?.pills?.edgeMargin ?? 5
+                readonly property real effectiveBaseHeight: (Config.options.bar.style === "pills")
+                    ? (Config.options?.bar?.pills?.height ?? Appearance.sizes.baseBarHeight)
+                    : Appearance.sizes.baseBarHeight
+                readonly property int effectiveEdgeMargin: (Config.options.bar.style === "pills")
+                    ? (Config.options?.bar?.pills?.edgeMargin ?? 5)
+                    : Appearance.sizes.hyprlandGapsOut
                 readonly property real effectiveContentHeight: (Config.options.bar.style === "pills" || Config.options.bar.cornerStyle === 1)
                     ? (barRoot.effectiveBaseHeight + barRoot.effectiveEdgeMargin * 2)
                     : barRoot.effectiveBaseHeight
@@ -508,7 +513,9 @@ Scope {
                                 }
 
                                 implicitSize: Appearance.rounding.screenRounding
-                                color: showBarBackground ? Appearance.colors.colLayer0 : "transparent"
+                                color: showBarBackground
+                                    ? ColorUtils.applyAlpha(Appearance.colors.colLayer0, Appearance.disableEffects ? 1.0 : 0.92)
+                                    : "transparent"
 
                                 corner: RoundCorner.CornerEnum.TopLeft
                                 states: State {
@@ -527,7 +534,9 @@ Scope {
                                     bottom: Config.options.bar.bottom ? parent.bottom : undefined
                                 }
                                 implicitSize: Appearance.rounding.screenRounding
-                                color: showBarBackground ? Appearance.colors.colLayer0 : "transparent"
+                                color: showBarBackground
+                                    ? ColorUtils.applyAlpha(Appearance.colors.colLayer0, Appearance.disableEffects ? 1.0 : 0.92)
+                                    : "transparent"
 
                                 corner: RoundCorner.CornerEnum.TopRight
                                 states: State {
