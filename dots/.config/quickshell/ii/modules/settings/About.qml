@@ -1,17 +1,23 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Dialogs
 import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.functions as CF
 
 ContentPage {
     id: aboutRoot
     forceWidth: true
 
     readonly property string updaterScript: Quickshell.shellPath("scripts/dotfiles/update_dotfiles.sh").replace(/^file:\/\//, "")
+    readonly property string portabilityScript: Quickshell.shellPath("scripts/appearance/config_portability.py").replace(/^file:\/\//, "")
+    property string configStatusMessage: ""
+    property bool configStatusIsError: false
+    property bool configBusy: false
     property bool hasBackup: false
     property int backupCount: 0
     property string latestBackup: ""
@@ -314,6 +320,156 @@ ContentPage {
             font.pixelSize: Appearance.font.pixelSize.smaller
             color: Appearance.colors.colSubtext
             text: Translation.tr("Saved backups: %1 (latest: %2)").arg(aboutRoot.backupCount).arg(aboutRoot.latestBackup)
+        }
+    }
+
+    FileDialog {
+        id: exportConfigDialog
+        title: Translation.tr("Export config (private info excluded)")
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "json"
+        nameFilters: [Translation.tr("JSON files (*.json)")]
+        onAccepted: {
+            const p = CF.FileUtils.trimFileProtocol(selectedFile.toString());
+            if (!p) return;
+            aboutRoot.configBusy = true;
+            aboutRoot.configStatusIsError = false;
+            aboutRoot.configStatusMessage = Translation.tr("Exporting config…");
+            portabilityProc.action = "export";
+            portabilityProc.command = ["python3", aboutRoot.portabilityScript, "export", p];
+            portabilityProc.running = false;
+            portabilityProc.running = true;
+        }
+    }
+
+    FileDialog {
+        id: importConfigDialog
+        title: Translation.tr("Import config")
+        fileMode: FileDialog.OpenFile
+        nameFilters: [Translation.tr("JSON files (*.json)"), Translation.tr("All files (*)")]
+        onAccepted: {
+            const p = CF.FileUtils.trimFileProtocol(selectedFile.toString());
+            if (!p) return;
+            aboutRoot.configBusy = true;
+            aboutRoot.configStatusIsError = false;
+            aboutRoot.configStatusMessage = Translation.tr("Importing config…");
+            portabilityProc.action = "import";
+            portabilityProc.command = ["python3", aboutRoot.portabilityScript, "import", p];
+            portabilityProc.running = false;
+            portabilityProc.running = true;
+        }
+    }
+
+    Process {
+        id: portabilityProc
+        property string action: "export"
+        stdout: StdioCollector {
+            id: portabilityOut
+            onStreamFinished: {
+                aboutRoot.configBusy = false;
+                try {
+                    const res = JSON.parse(portabilityOut.text || "{}");
+                    if (res.ok) {
+                        aboutRoot.configStatusIsError = false;
+                        if (portabilityProc.action === "export") {
+                            aboutRoot.configStatusMessage = Translation.tr("Exported %1 sections to %2 (passwords, keys, and personal info excluded).").arg(res.sections).arg(res.path);
+                        } else {
+                            aboutRoot.configStatusMessage = Translation.tr("Imported %1 sections! Your local private info was preserved. Reloading…").arg(res.sections);
+                            Quickshell.execDetached(["qs", "-c", "ii", "ipc", "call", "panelFamily", "reload"]);
+                        }
+                    } else {
+                        aboutRoot.configStatusIsError = true;
+                        aboutRoot.configStatusMessage = res.error || Translation.tr("Operation failed.");
+                    }
+                } catch (e) {
+                    aboutRoot.configStatusIsError = true;
+                    aboutRoot.configStatusMessage = Translation.tr("Failed to parse result.");
+                }
+            }
+        }
+        onExited: (code) => {
+            if (code !== 0 && aboutRoot.configBusy) {
+                aboutRoot.configBusy = false;
+                aboutRoot.configStatusIsError = true;
+                aboutRoot.configStatusMessage = Translation.tr("Config operation failed (exit code %1)").arg(code);
+            }
+        }
+    }
+
+    ContentSection {
+        icon: "swap_horiz"
+        title: Translation.tr("Config Export & Import")
+
+        Flow {
+            Layout.fillWidth: true
+            spacing: 8
+
+            RippleButtonWithIcon {
+                materialIcon: "upload"
+                mainText: Translation.tr("Export config")
+                enabled: !aboutRoot.configBusy
+                colBackground: Appearance.colors.colPrimaryContainer
+                colBackgroundHover: Appearance.colors.colPrimaryContainerHover
+                onClicked: exportConfigDialog.open()
+            }
+
+            RippleButtonWithIcon {
+                materialIcon: "download"
+                mainText: Translation.tr("Import config")
+                enabled: !aboutRoot.configBusy
+                onClicked: importConfigDialog.open()
+            }
+        }
+
+        Rectangle {
+            visible: aboutRoot.configStatusMessage.length > 0
+            Layout.fillWidth: true
+            implicitHeight: configStatusRow.implicitHeight + 14
+            radius: Appearance.rounding.small
+            color: aboutRoot.configStatusIsError
+                ? Appearance.colors.colErrorContainer
+                : Appearance.colors.colPrimaryContainer
+
+            RowLayout {
+                id: configStatusRow
+                anchors.fill: parent
+                anchors.margins: 8
+                spacing: 8
+
+                MaterialSymbol {
+                    text: aboutRoot.configStatusIsError ? "error" : "check_circle"
+                    iconSize: 16
+                    color: aboutRoot.configStatusIsError
+                        ? Appearance.colors.colOnErrorContainer
+                        : Appearance.colors.colOnPrimaryContainer
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: aboutRoot.configStatusIsError
+                        ? Appearance.colors.colOnErrorContainer
+                        : Appearance.colors.colOnPrimaryContainer
+                    text: aboutRoot.configStatusMessage
+                }
+
+                RippleButton {
+                    implicitWidth: 22
+                    implicitHeight: 22
+                    padding: 0
+                    buttonRadius: Appearance.rounding.full
+                    onClicked: aboutRoot.configStatusMessage = ""
+                    contentItem: MaterialSymbol {
+                        anchors.centerIn: parent
+                        text: "close"
+                        iconSize: 14
+                        color: aboutRoot.configStatusIsError
+                            ? Appearance.colors.colOnErrorContainer
+                            : Appearance.colors.colOnPrimaryContainer
+                    }
+                }
+            }
         }
     }
 }
