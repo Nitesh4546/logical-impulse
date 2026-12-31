@@ -12,6 +12,7 @@ Item {
     id: root
 
     property bool vertical: false
+    property bool compactIconOnly: false
     property int useShortenedForm: 0
 
     property var currentItem: null
@@ -51,6 +52,7 @@ Item {
     implicitWidth: {
         if (!hasItem) return 0;
         if (vertical) return Appearance.sizes.baseVerticalBarWidth - 16;
+        if (compactIconOnly) return 32;
         return Math.min(configuredMaxWidth, contentRow.implicitWidth + 24);
     }
 
@@ -148,6 +150,10 @@ Item {
     }
 
     function handleClick() {
+        if (root.compactIconOnly) {
+            GlobalStates.openCheatsheetTab(2);
+            return;
+        }
         if ((Config.options?.bar?.style ?? "default") === "pills" && Config.options.bar.vertical && (Config.options?.bar?.island?.enable ?? false)) {
             if (GlobalStates.sidebarLeftOpen && !GlobalStates.sidebarLeftPinned) GlobalStates.sidebarLeftOpen = false;
             if (GlobalStates.sidebarRightOpen) GlobalStates.sidebarRightOpen = false;
@@ -461,7 +467,7 @@ Item {
 
             RowLayout {
                 id: contentRow
-                visible: !root.vertical
+                visible: !root.vertical && !root.compactIconOnly
                 anchors.centerIn: parent
                 spacing: 6
 
@@ -541,6 +547,37 @@ Item {
                             duration: Appearance.animation.elementMoveFast.duration
                         }
                     }
+                }
+            }
+
+            // Compact icon-only mode (Default bar style: calendar icon + notification dot)
+            Item {
+                id: compactIconWrap
+                visible: !root.vertical && root.compactIconOnly
+                anchors.centerIn: parent
+                width: 22
+                height: 22
+
+                MaterialSymbol {
+                    anchors.centerIn: parent
+                    text: "calendar_month"
+                    iconSize: Appearance.font.pixelSize.larger
+                    color: root.colForeground
+                }
+
+                Rectangle {
+                    width: 7
+                    height: 7
+                    radius: 3.5
+                    anchors {
+                        top: parent.top
+                        right: parent.right
+                        topMargin: 0
+                        rightMargin: -1
+                    }
+                    color: root.isUrgent ? Appearance.colors.colError : Appearance.colors.colPrimary
+                    border.width: 1
+                    border.color: Appearance.colors.colLayer0
                 }
             }
 
