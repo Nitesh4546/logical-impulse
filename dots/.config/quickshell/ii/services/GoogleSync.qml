@@ -110,7 +110,7 @@ Singleton {
 
     Timer {
         id: autoSyncTimer
-        interval: Math.max(1, Config.options?.googleSync?.intervalMinutes ?? 5) * 60 * 1000
+        interval: Math.max(1, Config.options?.googleSync?.intervalMinutes ?? 1) * 60 * 1000
         repeat: true
         running: root.authenticated && root.mainEnabled && !(GameMode.active && (Config.options?.gameMode?.pauseServices ?? true))
         onTriggered: {
