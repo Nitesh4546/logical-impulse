@@ -96,7 +96,7 @@ Scope {
                             ? (mouseArea.mouseX <= tol)
                             : (mouseArea.mouseX >= mouseArea.width - tol);
                         const yOk = cornerWidget.isTop
-                            ? (mouseArea.mouseY <= tol)
+                            ? (mouseArea.mouseY >= 0 && mouseArea.mouseY <= 20)
                             : (mouseArea.mouseY >= mouseArea.height - tol);
                         return xOk && yOk;
                     }

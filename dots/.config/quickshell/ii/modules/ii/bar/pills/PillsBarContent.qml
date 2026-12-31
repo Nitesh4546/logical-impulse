@@ -87,7 +87,7 @@ Item {
         width: Math.max(14, pillsContentRoot.cornerMargin)
         hoverEnabled: true
         z: 0
-        readonly property bool atExtremeCorner: hovered && mouseX <= 4 && mouseY <= 4
+        readonly property bool atExtremeCorner: hovered && mouseX <= 4 && mouseY >= 0 && mouseY <= 20
 
         onWheel: event => {
             if (event.angleDelta.y < 0)
@@ -119,7 +119,7 @@ Item {
         width: Math.max(14, pillsContentRoot.cornerMargin)
         hoverEnabled: true
         z: 0
-        readonly property bool atExtremeCorner: hovered && mouseX >= width - 4 && mouseY <= 4
+        readonly property bool atExtremeCorner: hovered && mouseX >= width - 4 && mouseY >= 0 && mouseY <= 20
 
         onWheel: event => {
             if (event.angleDelta.y < 0)
@@ -201,10 +201,13 @@ Item {
         }
     }
 
+    readonly property bool leftmostPillHovered: !pillsContentRoot.vertical && leftRepeater.count > 0 && (leftRepeater.itemAt(0)?.isHovered ?? false)
+    readonly property bool rightmostPillHovered: !pillsContentRoot.vertical && rightRepeater.count > 0 && (rightRepeater.itemAt(rightRepeater.count - 1)?.isHovered ?? false)
+
     ScrollHint {
         z: 20
         visible: !pillsContentRoot.vertical
-        reveal: leftCornerMouseArea.atExtremeCorner
+        reveal: leftCornerMouseArea.atExtremeCorner || pillsContentRoot.leftmostPillHovered
         icon: Hyprsunset.gamma === 100 ? "light_mode" : "wb_twilight"
         tooltipText: Translation.tr("Scroll to change brightness")
         side: "left"
@@ -215,7 +218,7 @@ Item {
     ScrollHint {
         z: 20
         visible: !pillsContentRoot.vertical
-        reveal: rightCornerMouseArea.atExtremeCorner
+        reveal: rightCornerMouseArea.atExtremeCorner || pillsContentRoot.rightmostPillHovered
         icon: "volume_up"
         tooltipText: Translation.tr("Scroll to change volume")
         side: "right"
