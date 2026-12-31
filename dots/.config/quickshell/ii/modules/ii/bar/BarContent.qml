@@ -55,17 +55,15 @@ Item { // Bar content region
             target: barBackground
         }
     }
-    // Background (Default bar style — independent of Pills settings)
+    // Background (Default bar style — exact upstream end-4/dots-hyprland implementation)
     Rectangle {
         id: barBackground
         visible: (Config.options.bar.style !== "pills")
         anchors {
             fill: parent
-            margins: Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0
+            margins: Config.options.bar.cornerStyle === 1 ? (Appearance.sizes.hyprlandGapsOut) : 0
         }
-        color: Config.options.bar.showBackground
-            ? ColorUtils.applyAlpha(Appearance.colors.colLayer0, Appearance.disableEffects ? 1.0 : 0.92)
-            : "transparent"
+        color: Config.options.bar.showBackground ? Appearance.colors.colLayer0 : "transparent"
         radius: Config.options.bar.cornerStyle === 1 ? Appearance.rounding.windowRounding : 0
         border.width: Config.options.bar.cornerStyle === 1 ? 1 : 0
         border.color: Appearance.colors.colLayer0Border
@@ -83,7 +81,6 @@ Item { // Bar content region
         }
         implicitWidth: leftSectionRowLayout.implicitWidth
         implicitHeight: Appearance.sizes.baseBarHeight
-        readonly property bool atExtremeCorner: hovered && mouseX <= 4 && mouseY <= 4
 
         onScrollDown: Brightness.decreaseBrightness()
         onScrollUp: Brightness.increaseBrightness()
@@ -95,7 +92,7 @@ Item { // Bar content region
 
         // Visual content
         ScrollHint {
-            reveal: barLeftSideMouseArea.atExtremeCorner
+            reveal: barLeftSideMouseArea.hovered
             icon: Hyprsunset.gamma === 100 ? "light_mode" : "wb_twilight"
             tooltipText: Translation.tr("Scroll to change brightness")
             side: "left"
@@ -133,14 +130,12 @@ Item { // Bar content region
             bottom: parent.bottom
             horizontalCenter: parent.horizontalCenter
         }
-        spacing: Math.min(16, Config.options?.bar?.pills?.gap ?? 4)
+        spacing: 4
 
         BarGroup {
             id: leftCenterGroup
             anchors.verticalCenter: parent.verticalCenter
-            implicitWidth: root.useShortenedForm === 0
-                ? Math.min(root.centerSideModuleWidth, 300)
-                : root.centerSideModuleWidth
+            implicitWidth: root.centerSideModuleWidth
 
             Resources {
                 alwaysShowAllResources: root.useShortenedForm === 2
@@ -160,7 +155,7 @@ Item { // Bar content region
         BarGroup {
             id: middleCenterGroup
             anchors.verticalCenter: parent.verticalCenter
-            padding: workspacesWidget.widgetPadding ?? 0
+            padding: workspacesWidget.widgetPadding
 
             Workspaces {
                 id: workspacesWidget
@@ -186,9 +181,7 @@ Item { // Bar content region
         MouseArea {
             id: rightCenterGroup
             anchors.verticalCenter: parent.verticalCenter
-            implicitWidth: root.useShortenedForm === 0
-                ? Math.min(root.centerSideModuleWidth, Math.max(240, rightCenterGroupContent.implicitWidth))
-                : root.centerSideModuleWidth
+            implicitWidth: root.centerSideModuleWidth
             implicitHeight: rightCenterGroupContent.implicitHeight
 
             onPressed: {
@@ -231,7 +224,6 @@ Item { // Bar content region
         }
         implicitWidth: rightSectionRowLayout.implicitWidth
         implicitHeight: Appearance.sizes.baseBarHeight
-        readonly property bool atExtremeCorner: hovered && mouseX >= width - 4 && mouseY <= 4
 
         onScrollDown: Audio.decrementVolume();
         onScrollUp: Audio.incrementVolume();
@@ -244,7 +236,7 @@ Item { // Bar content region
 
         // Visual content
         ScrollHint {
-            reveal: barRightSideMouseArea.atExtremeCorner
+            reveal: barRightSideMouseArea.hovered
             icon: "volume_up"
             tooltipText: Translation.tr("Scroll to change volume")
             side: "right"
@@ -269,7 +261,7 @@ Item { // Bar content region
                 implicitHeight: indicatorsRowLayout.implicitHeight + 5 * 2
 
                 buttonRadius: Appearance.rounding.full
-                colBackground: rightSidebarButton.hovered ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
+                colBackground: barRightSideMouseArea.hovered ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
                 colBackgroundHover: Appearance.colors.colLayer1Hover
                 colRipple: Appearance.colors.colLayer1Active
                 colBackgroundToggled: Appearance.colors.colSecondaryContainer
