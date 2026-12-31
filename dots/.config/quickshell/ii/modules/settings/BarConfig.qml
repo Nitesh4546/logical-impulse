@@ -44,7 +44,7 @@ ContentPage {
     }
 
     Loader {
-        visible: true
+        visible: (Config.options?.bar?.style ?? "default") === "pills"
         active: visible
         Layout.fillWidth: true
         source: "BarPillsConfig.qml"
@@ -188,6 +188,7 @@ ContentPage {
         }
 
         ConfigRow {
+            visible: (Config.options?.bar?.style ?? "default") !== "pills"
             
             ContentSubsection {
                 title: Translation.tr("Corner style")
