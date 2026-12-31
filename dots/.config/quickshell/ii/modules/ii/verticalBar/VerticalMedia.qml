@@ -37,7 +37,13 @@ MouseArea {
         } else if (event.button === Qt.ForwardButton || event.button === Qt.RightButton) {
             activePlayer.next();
         } else if (event.button === Qt.LeftButton) {
-            GlobalStates.mediaControlsOpen = !GlobalStates.mediaControlsOpen
+            if ((Config.options?.bar?.style ?? "default") === "pills" && (Config.options?.bar?.island?.enable ?? false)) {
+                if (GlobalStates.sidebarLeftOpen && !GlobalStates.sidebarLeftPinned) GlobalStates.sidebarLeftOpen = false;
+                if (GlobalStates.sidebarRightOpen) GlobalStates.sidebarRightOpen = false;
+                GlobalStates.islandOpen = !GlobalStates.islandOpen;
+            } else {
+                GlobalStates.mediaControlsOpen = !GlobalStates.mediaControlsOpen
+            }
         }
     }
 
@@ -68,7 +74,7 @@ MouseArea {
 
     Bar.StyledPopup {
         hoverTarget: root
-        active: GlobalStates.mediaControlsOpen ? false : root.containsMouse
+        active: (GlobalStates.mediaControlsOpen || GlobalStates.islandOpen) ? false : root.containsMouse
 
         Column {
             anchors.centerIn: parent

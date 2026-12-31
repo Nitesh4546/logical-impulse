@@ -120,6 +120,12 @@ Item {
     Component.onCompleted: root.updateItems()
 
     function handleClick() {
+        if ((Config.options?.bar?.style ?? "default") === "pills" && Config.options.bar.vertical && (Config.options?.bar?.island?.enable ?? false)) {
+            if (GlobalStates.sidebarLeftOpen && !GlobalStates.sidebarLeftPinned) GlobalStates.sidebarLeftOpen = false;
+            if (GlobalStates.sidebarRightOpen) GlobalStates.sidebarRightOpen = false;
+            GlobalStates.islandOpen = !GlobalStates.islandOpen;
+            return;
+        }
         if (!root.currentItem) return;
         if (root.currentItem.itemType === "event") {
             GlobalStates.openCheatsheetTab(2);
@@ -515,7 +521,7 @@ Item {
         PopupToolTip {
             id: tooltip
             text: root.tooltipText
-            extraVisibleCondition: root.hasItem && root.tooltipText.length > 0 && root.tooltipTimedOut && !mouseArea.pressed
+            extraVisibleCondition: !GlobalStates.islandOpen && root.hasItem && root.tooltipText.length > 0 && root.tooltipTimedOut && !mouseArea.pressed
             alternativeVisibleCondition: extraVisibleCondition
             anchorEdges: mouseArea.calculatedAnchorEdges
             anchorGravity: mouseArea.calculatedAnchorEdges

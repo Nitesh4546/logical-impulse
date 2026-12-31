@@ -52,6 +52,14 @@ Item {
         id: mouseArea
         anchors.fill: parent
         hoverEnabled: !Config.options.bar.tooltips.clickToShow
+        cursorShape: ((Config.options?.bar?.style ?? "default") === "pills" && (Config.options?.bar?.island?.enable ?? false)) ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onClicked: {
+            if ((Config.options?.bar?.style ?? "default") === "pills" && (Config.options?.bar?.island?.enable ?? false)) {
+                if (GlobalStates.sidebarLeftOpen && !GlobalStates.sidebarLeftPinned) GlobalStates.sidebarLeftOpen = false;
+                if (GlobalStates.sidebarRightOpen) GlobalStates.sidebarRightOpen = false;
+                GlobalStates.islandOpen = !GlobalStates.islandOpen;
+            }
+        }
 
         Bar.ClockWidgetPopup {
             hoverTarget: mouseArea
