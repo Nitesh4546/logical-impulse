@@ -867,7 +867,7 @@ Singleton {
 
             property JsonObject googleSync: JsonObject {
                 property bool enable: true
-                property int intervalMinutes: 5
+                property int intervalMinutes: 1
                 property string pythonPath: ""
                 property string scriptPath: ""
                 property JsonObject calendar: JsonObject {
