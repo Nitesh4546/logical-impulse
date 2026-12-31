@@ -119,6 +119,34 @@ Item {
 
     Component.onCompleted: root.updateItems()
 
+    function markCurrentTaskDone() {
+        if (!root.currentItem || root.currentItem.itemType !== "task") return;
+        const targetId = root.currentItem.id;
+        const list = Todo.list || [];
+        let foundIdx = -1;
+        if (targetId !== undefined && targetId !== null && String(targetId).length > 0) {
+            for (let i = 0; i < list.length; ++i) {
+                if (list[i] && String(list[i].id) === String(targetId)) {
+                    foundIdx = i;
+                    break;
+                }
+            }
+        }
+        if (foundIdx === -1 && root.currentItem.content) {
+            for (let i = 0; i < list.length; ++i) {
+                if (list[i] && !list[i].done && list[i].content === root.currentItem.content) {
+                    foundIdx = i;
+                    break;
+                }
+            }
+        }
+        if (foundIdx >= 0) {
+            root.tooltipTimedOut = false;
+            Todo.markDone(foundIdx);
+            root.updateItems();
+        }
+    }
+
     function handleClick() {
         if ((Config.options?.bar?.style ?? "default") === "pills" && Config.options.bar.vertical && (Config.options?.bar?.island?.enable ?? false)) {
             if (GlobalStates.sidebarLeftOpen && !GlobalStates.sidebarLeftPinned) GlobalStates.sidebarLeftOpen = false;
@@ -161,13 +189,17 @@ Item {
                 if (!d || isNaN(d.getTime())) continue;
                 let dMs = d.getTime();
 
+                let isDateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.test(String(t.due).trim());
+                let isTodayDateOnly = isDateOnly &&
+                    d.getFullYear() === now.getFullYear() &&
+                    d.getMonth() === now.getMonth() &&
+                    d.getDate() === now.getDate();
+
                 // Exclude overdue tasks
                 if (dMs < nowMs) continue;
 
-                // Must be within lookahead window
-                if (dMs > endMs) continue;
-
-                let isDateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.test(String(t.due).trim());
+                // Keep today's date-only tasks visible even when 23:59 exceeds lookaheadHours
+                if (!isTodayDateOnly && dMs > endMs) continue;
 
                 tasks.push({
                     "id": t.id,
@@ -433,15 +465,55 @@ Item {
                 anchors.centerIn: parent
                 spacing: 6
 
-                MaterialSymbol {
-                    text: root.iconName
-                    iconSize: Appearance.font.pixelSize.large
-                    color: root.colForeground
+                // Icon (clicking icon on a task marks it done; clicking text never marks it done)
+                Item {
+                    id: horizIconHit
+                    readonly property bool isTask: Boolean(root.currentItem && root.currentItem.itemType === "task")
                     Layout.alignment: Qt.AlignVCenter
+                    implicitWidth: Appearance.font.pixelSize.large + 8
+                    implicitHeight: Appearance.font.pixelSize.large + 8
 
-                    Behavior on color {
-                        ColorAnimation {
-                            duration: Appearance.animation.elementMoveFast.duration
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Appearance.rounding.full
+                        color: (horizIconHit.isTask && horizIconMouse.containsMouse)
+                            ? Appearance.colors.colPrimaryContainer
+                            : "transparent"
+                    }
+
+                    MaterialSymbol {
+                        anchors.centerIn: parent
+                        text: (horizIconHit.isTask && horizIconMouse.containsMouse) ? "check" : root.iconName
+                        iconSize: Appearance.font.pixelSize.large
+                        color: (horizIconHit.isTask && horizIconMouse.containsMouse)
+                            ? Appearance.colors.colOnPrimaryContainer
+                            : root.colForeground
+
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: Appearance.animation.elementMoveFast.duration
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        id: horizIconMouse
+                        anchors.fill: parent
+                        enabled: horizIconHit.isTask
+                        hoverEnabled: horizIconHit.isTask
+                        acceptedButtons: Qt.LeftButton
+                        cursorShape: horizIconHit.isTask ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onPressed: mouse => {
+                            if (horizIconHit.isTask) {
+                                mouse.accepted = true;
+                                root.tooltipTimedOut = false;
+                            }
+                        }
+                        onClicked: mouse => {
+                            if (horizIconHit.isTask) {
+                                mouse.accepted = true;
+                                root.markCurrentTaskDone();
+                            }
                         }
                     }
                 }
@@ -478,15 +550,55 @@ Item {
                 anchors.centerIn: parent
                 spacing: 0
 
-                MaterialSymbol {
-                    text: root.iconName
-                    iconSize: 18
-                    color: root.colForeground
+                // Icon (clicking icon on a task marks it done; clicking badge/rest never marks it done)
+                Item {
+                    id: vertIconHit
+                    readonly property bool isTask: Boolean(root.currentItem && root.currentItem.itemType === "task")
                     Layout.alignment: Qt.AlignHCenter
+                    implicitWidth: 24
+                    implicitHeight: 24
 
-                    Behavior on color {
-                        ColorAnimation {
-                            duration: Appearance.animation.elementMoveFast.duration
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Appearance.rounding.full
+                        color: (vertIconHit.isTask && vertIconMouse.containsMouse)
+                            ? Appearance.colors.colPrimaryContainer
+                            : "transparent"
+                    }
+
+                    MaterialSymbol {
+                        anchors.centerIn: parent
+                        text: (vertIconHit.isTask && vertIconMouse.containsMouse) ? "check" : root.iconName
+                        iconSize: 18
+                        color: (vertIconHit.isTask && vertIconMouse.containsMouse)
+                            ? Appearance.colors.colOnPrimaryContainer
+                            : root.colForeground
+
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: Appearance.animation.elementMoveFast.duration
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        id: vertIconMouse
+                        anchors.fill: parent
+                        enabled: vertIconHit.isTask
+                        hoverEnabled: vertIconHit.isTask
+                        acceptedButtons: Qt.LeftButton
+                        cursorShape: vertIconHit.isTask ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onPressed: mouse => {
+                            if (vertIconHit.isTask) {
+                                mouse.accepted = true;
+                                root.tooltipTimedOut = false;
+                            }
+                        }
+                        onClicked: mouse => {
+                            if (vertIconHit.isTask) {
+                                mouse.accepted = true;
+                                root.markCurrentTaskDone();
+                            }
                         }
                     }
                 }
@@ -517,7 +629,7 @@ Item {
             }
         }
 
-        // Click-through popup tooltip anchored beside the bar (never blocks mouse clicks)
+        // Click-through themed popup tooltip anchored beside the bar (never blocks mouse clicks)
         PopupToolTip {
             id: tooltip
             text: root.tooltipText
@@ -525,6 +637,28 @@ Item {
             alternativeVisibleCondition: extraVisibleCondition
             anchorEdges: mouseArea.calculatedAnchorEdges
             anchorGravity: mouseArea.calculatedAnchorEdges
+            contentItem: Rectangle {
+                id: themedTooltipBg
+                implicitWidth: Math.min(340, themedTooltipText.implicitWidth + 24)
+                implicitHeight: themedTooltipText.implicitHeight + 16
+                radius: Appearance.rounding.small
+                color: {
+                    const c = Qt.color(Appearance.m3colors.m3surfaceContainerHigh ?? Appearance.m3colors.m3surfaceContainer);
+                    return Qt.rgba(c.r, c.g, c.b, 1.0);
+                }
+                border.width: 1
+                border.color: root.isUrgent ? Appearance.colors.colError : Appearance.colors.colOutlineVariant
+
+                StyledText {
+                    id: themedTooltipText
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    text: root.tooltipText
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: Appearance.colors.colOnLayer1
+                }
+            }
         }
     }
 }
