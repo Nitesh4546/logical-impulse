@@ -50,7 +50,7 @@ LazyLoader {
         }
     }
 
-    active: hoverTarget && (Config.options.bar.tooltips.clickToShow ? root.clickOpen : root.shouldShowHover)
+    active: !GlobalStates.islandOpen && hoverTarget && (Config.options.bar.tooltips.clickToShow ? root.clickOpen : root.shouldShowHover)
 
     property Connections targetConnections: Connections {
         target: root.hoverTarget
@@ -71,6 +71,16 @@ LazyLoader {
         target: Config.options.bar.tooltips
         function onClickToShowChanged() {
             root.clickOpen = false;
+        }
+    }
+
+    property Connections islandConnections: Connections {
+        target: GlobalStates
+        function onIslandOpenChanged() {
+            if (GlobalStates.islandOpen) {
+                root.clickOpen = false;
+                root.keepAliveInGap = false;
+            }
         }
     }
 
