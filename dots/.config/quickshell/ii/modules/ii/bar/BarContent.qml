@@ -155,7 +155,7 @@ Item { // Bar content region
         BarGroup {
             id: middleCenterGroup
             anchors.verticalCenter: parent.verticalCenter
-            padding: workspacesWidget.widgetPadding
+            padding: workspacesWidget.widgetPadding ?? 0
 
             Workspaces {
                 id: workspacesWidget
@@ -181,7 +181,7 @@ Item { // Bar content region
         MouseArea {
             id: rightCenterGroup
             anchors.verticalCenter: parent.verticalCenter
-            implicitWidth: root.centerSideModuleWidth
+            implicitWidth: rightCenterGroupContent.implicitWidth
             implicitHeight: rightCenterGroupContent.implicitHeight
 
             onPressed: {
@@ -195,17 +195,35 @@ Item { // Bar content region
                 ClockWidget {
                     showDate: (Config.options.bar.verbose && root.useShortenedForm < 2)
                     Layout.alignment: Qt.AlignVCenter
-                    Layout.fillWidth: true
                 }
 
-                UtilButtons {
-                    visible: (Config.options.bar.verbose && root.useShortenedForm === 0)
+                // Utility, Battery, and Weather grouped tightly on the right side of date/time
+                RowLayout {
+                    id: utilityBatteryWeatherGroup
+                    readonly property bool showUtil: (Config.options.bar.verbose && root.useShortenedForm === 0)
+                    readonly property bool showBattery: (root.useShortenedForm < 2 && Battery.available)
+                    readonly property bool showWeather: Boolean(Config.options.bar.weather.enable)
                     Layout.alignment: Qt.AlignVCenter
-                }
+                    Layout.leftMargin: 6
+                    spacing: 6
+                    visible: showUtil || showBattery || showWeather
 
-                BatteryIndicator {
-                    visible: (root.useShortenedForm < 2 && Battery.available)
-                    Layout.alignment: Qt.AlignVCenter
+                    UtilButtons {
+                        visible: utilityBatteryWeatherGroup.showUtil
+                        Layout.alignment: Qt.AlignVCenter
+                    }
+
+                    BatteryIndicator {
+                        visible: utilityBatteryWeatherGroup.showBattery
+                        Layout.alignment: Qt.AlignVCenter
+                    }
+
+                    Loader {
+                        Layout.alignment: Qt.AlignVCenter
+                        active: utilityBatteryWeatherGroup.showWeather
+                        visible: active
+                        sourceComponent: WeatherBar {}
+                    }
                 }
             }
         }
@@ -261,7 +279,7 @@ Item { // Bar content region
                 implicitHeight: indicatorsRowLayout.implicitHeight + 5 * 2
 
                 buttonRadius: Appearance.rounding.full
-                colBackground: barRightSideMouseArea.hovered ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
+                colBackground: rightSidebarButton.hovered ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
                 colBackgroundHover: Appearance.colors.colLayer1Hover
                 colRipple: Appearance.colors.colLayer1Active
                 colBackgroundToggled: Appearance.colors.colSecondaryContainer
@@ -422,18 +440,6 @@ Item { // Bar content region
                 invertSide: Config?.options.bar.bottom
             }
 
-            // Weather (grouped cleanly beside SysTray on the right)
-            Loader {
-                Layout.rightMargin: 4
-                Layout.leftMargin: 6
-                Layout.alignment: Qt.AlignVCenter
-                active: Config.options.bar.weather.enable
-
-                sourceComponent: BarGroup {
-                    WeatherBar {}
-                }
-            }
-
             // Next event & task indicator
             Loader {
                 Layout.rightMargin: (item && item.hasItem) ? 4 : 0
@@ -445,6 +451,7 @@ Item { // Bar content region
 
                 sourceComponent: NextEventWidget {
                     useShortenedForm: root.useShortenedForm
+                    compactIconOnly: true
                 }
             }
 
