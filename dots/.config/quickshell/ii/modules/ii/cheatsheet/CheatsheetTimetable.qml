@@ -192,6 +192,13 @@ Item {
         return result;
     }
 
+    function openTaskInTodo() {
+        Persistent.states.sidebar.bottomGroup.tab = 1;
+        Persistent.states.sidebar.bottomGroup.collapsed = false;
+        GlobalStates.sidebarRightOpen = true;
+        GlobalStates.cheatsheetOpen = false;
+    }
+
     function formatTaskTooltip(taskItem) {
         if (!taskItem) return "";
         let lines = [taskItem.content || Translation.tr("Task")];
@@ -1054,17 +1061,6 @@ Item {
 
                     property var dateTasks: modelData.dateTasks || []
 
-                    HoverHandler {
-                        id: stripColHover
-                    }
-
-                    ToolTip {
-                        visible: stripColHover.hovered && dayTasksColItem.dateTasks.length > 0 && !root.isDraggingEvent
-                        delay: 350
-                        timeout: 0
-                        text: root.formatDateTasksTooltip(dayTasksColItem.dateTasks)
-                    }
-
                     Column {
                         id: dateTasksCol
                         anchors.left: parent.left
@@ -1094,18 +1090,19 @@ Item {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: (mouse) => { mouse.accepted = true; }
+                                    onClicked: (mouse) => {
+                                        mouse.accepted = true;
+                                        root.openTaskInTodo();
+                                    }
                                 }
 
                                 HoverHandler {
                                     id: dateChipHover
                                 }
 
-                                ToolTip {
+                                TaskHoverPopup {
                                     visible: dateChipHover.hovered && !root.isDraggingEvent
-                                    delay: 200
-                                    timeout: 0
-                                    text: root.formatTaskTooltip(modelData)
+                                    taskItem: modelData
                                 }
 
                                 RowLayout {
@@ -1173,15 +1170,23 @@ Item {
                             border.width: 1
                             border.color: Appearance.colors.colOutlineVariant
 
+                            MouseArea {
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: (mouse) => {
+                                    mouse.accepted = true;
+                                    root.openTaskInTodo();
+                                }
+                            }
+
                             HoverHandler {
                                 id: moreChipHover
                             }
 
-                            ToolTip {
+                            DayTasksHoverPopup {
                                 visible: moreChipHover.hovered && !root.isDraggingEvent
-                                delay: 200
-                                timeout: 0
-                                text: root.formatDateTasksTooltip(dayTasksColItem.dateTasks)
+                                dayTasks: dayTasksColItem.dateTasks
                             }
 
                             StyledText {
@@ -1479,6 +1484,7 @@ Item {
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: (mouse) => {
                                             mouse.accepted = true;
+                                            root.openTaskInTodo();
                                         }
                                     }
 
@@ -1486,11 +1492,9 @@ Item {
                                         id: timedTaskHover
                                     }
 
-                                    ToolTip {
+                                    TaskHoverPopup {
                                         visible: timedTaskHover.hovered && !root.isDraggingEvent
-                                        delay: 200
-                                        timeout: 0
-                                        text: root.formatTaskTooltip(modelData)
+                                        taskItem: modelData
                                     }
 
                                     RowLayout {
