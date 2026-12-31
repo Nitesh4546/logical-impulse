@@ -62,6 +62,11 @@ Item {
 
     property alias maskItem: capsuleRoot
 
+    HoverHandler {
+        id: capsuleHoverHandler
+    }
+    readonly property bool isHovered: capsuleHoverHandler.hovered
+
     // Full interaction area covering pill
     FocusedScrollMouseArea {
         id: hoverArea
