@@ -16,14 +16,9 @@ Item { // Bar content region
 
     readonly property real effectivePillHeight: Config.options?.bar?.pills?.height ?? Appearance.sizes.baseBarHeight
     readonly property int pillEdgeMargin: Config.options?.bar?.pills?.edgeMargin ?? 5
-    readonly property var defaultBarCapsules: Config.options?.bar?.pills?.capsules ?? []
-    readonly property bool useDynamicDefaultBar: (Config.options.bar.style !== "pills") && defaultBarCapsules.length > 0
-    readonly property var defaultLeftCapsules: defaultBarCapsules.filter(c => (c.anchor ?? "left") === "left" && (c.enabled ?? true))
-    readonly property var defaultCenterCapsules: defaultBarCapsules.filter(c => c.anchor === "center" && (c.enabled ?? true))
-    readonly property var defaultRightCapsules: defaultBarCapsules.filter(c => c.anchor === "right" && (c.enabled ?? true))
-    implicitHeight: (Config.options.bar.style === "pills" || Config.options.bar.cornerStyle === 1)
+    implicitHeight: (Config.options.bar.style === "pills")
         ? (effectivePillHeight + pillEdgeMargin * 2)
-        : effectivePillHeight
+        : Appearance.sizes.barHeight
     height: implicitHeight
 
     property var screen: root.QsWindow.window?.screen
@@ -60,178 +55,25 @@ Item { // Bar content region
             target: barBackground
         }
     }
-    // Background
+    // Background (Default bar style — independent of Pills settings)
     Rectangle {
         id: barBackground
         visible: (Config.options.bar.style !== "pills")
         anchors {
             fill: parent
-            margins: Config.options.bar.cornerStyle === 1 ? (Config.options?.bar?.pills?.edgeMargin ?? Appearance.sizes.hyprlandGapsOut) : 0
+            margins: Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0
         }
         color: Config.options.bar.showBackground
-            ? ColorUtils.applyAlpha(Appearance.colors.colLayer0, Appearance.disableEffects ? 1.0 : (Config.options?.bar?.pills?.bgOpacity ?? 0.92))
+            ? ColorUtils.applyAlpha(Appearance.colors.colLayer0, Appearance.disableEffects ? 1.0 : 0.92)
             : "transparent"
         radius: Config.options.bar.cornerStyle === 1 ? Appearance.rounding.windowRounding : 0
         border.width: Config.options.bar.cornerStyle === 1 ? 1 : 0
         border.color: Appearance.colors.colLayer0Border
     }
 
-    // Dynamic customizable Default bar content (shares capsule/element layout from Settings -> Bar)
-    Item {
-        id: dynamicDefaultBarContent
-        visible: root.useDynamicDefaultBar
-        anchors {
-            fill: parent
-            topMargin: Config.options.bar.cornerStyle === 1 ? root.pillEdgeMargin : 0
-            bottomMargin: Config.options.bar.cornerStyle === 1 ? root.pillEdgeMargin : 0
-            leftMargin: (Config.options.bar.cornerStyle === 1 ? root.pillEdgeMargin : 0) + 10
-            rightMargin: (Config.options.bar.cornerStyle === 1 ? root.pillEdgeMargin : 0) + 10
-        }
-
-        // Left click/scroll area (covers full top-left corner & empty space -> left sidebar / brightness)
-        FocusedScrollMouseArea {
-            id: dynLeftMouseArea
-            z: 0
-            anchors {
-                top: parent.top
-                topMargin: -(Config.options.bar.cornerStyle === 1 ? root.pillEdgeMargin : 0)
-                bottom: parent.bottom
-                bottomMargin: -(Config.options.bar.cornerStyle === 1 ? root.pillEdgeMargin : 0)
-                left: parent.left
-                leftMargin: -((Config.options.bar.cornerStyle === 1 ? root.pillEdgeMargin : 0) + 10)
-                right: dynCenterRow.left
-            }
-            hoverEnabled: true
-            readonly property bool atExtremeCorner: hovered && mouseX <= 4 && mouseY <= 4
-            onScrollDown: Brightness.decreaseBrightness()
-            onScrollUp: Brightness.increaseBrightness()
-            onMovedAway: GlobalStates.osdBrightnessOpen = false
-            onPressed: event => {
-                if (event.button === Qt.LeftButton)
-                    GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen;
-            }
-
-            ScrollHint {
-                reveal: dynLeftMouseArea.atExtremeCorner
-                icon: Hyprsunset.gamma === 100 ? "light_mode" : "wb_twilight"
-                tooltipText: Translation.tr("Scroll to change brightness")
-                side: "left"
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-            }
-        }
-
-        // Right click/scroll area (covers full top-right corner & empty space -> right sidebar / volume)
-        FocusedScrollMouseArea {
-            id: dynRightMouseArea
-            z: 0
-            anchors {
-                top: parent.top
-                topMargin: -(Config.options.bar.cornerStyle === 1 ? root.pillEdgeMargin : 0)
-                bottom: parent.bottom
-                bottomMargin: -(Config.options.bar.cornerStyle === 1 ? root.pillEdgeMargin : 0)
-                left: dynCenterRow.right
-                right: parent.right
-                rightMargin: -((Config.options.bar.cornerStyle === 1 ? root.pillEdgeMargin : 0) + 10)
-            }
-            hoverEnabled: true
-            readonly property bool atExtremeCorner: hovered && mouseX >= width - 4 && mouseY <= 4
-            onScrollDown: Audio.decrementVolume()
-            onScrollUp: Audio.incrementVolume()
-            onMovedAway: GlobalStates.osdVolumeOpen = false
-            onPressed: event => {
-                if (event.button === Qt.LeftButton)
-                    GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
-            }
-
-            ScrollHint {
-                reveal: dynRightMouseArea.atExtremeCorner
-                icon: "volume_up"
-                tooltipText: Translation.tr("Scroll to change volume")
-                side: "right"
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-            }
-        }
-
-        // Left groups
-        RowLayout {
-            id: dynLeftRow
-            z: 1
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Config.options?.bar?.pills?.gap ?? 8
-
-            Repeater {
-                model: root.useDynamicDefaultBar ? root.defaultLeftCapsules : []
-                delegate: RowLayout {
-                    required property var modelData
-                    spacing: 6
-                    Repeater {
-                        model: modelData?.items ?? []
-                        delegate: BarPillItem {
-                            required property string modelData
-                            itemId: modelData
-                            vertical: false
-                        }
-                    }
-                }
-            }
-        }
-
-        // Center groups
-        RowLayout {
-            id: dynCenterRow
-            z: 1
-            anchors.centerIn: parent
-            spacing: Config.options?.bar?.pills?.gap ?? 8
-
-            Repeater {
-                model: root.useDynamicDefaultBar ? root.defaultCenterCapsules : []
-                delegate: RowLayout {
-                    required property var modelData
-                    spacing: 6
-                    Repeater {
-                        model: modelData?.items ?? []
-                        delegate: BarPillItem {
-                            required property string modelData
-                            itemId: modelData
-                            vertical: false
-                        }
-                    }
-                }
-            }
-        }
-
-        // Right groups
-        RowLayout {
-            id: dynRightRow
-            z: 1
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Config.options?.bar?.pills?.gap ?? 8
-
-            Repeater {
-                model: root.useDynamicDefaultBar ? root.defaultRightCapsules : []
-                delegate: RowLayout {
-                    required property var modelData
-                    spacing: 6
-                    Repeater {
-                        model: modelData?.items ?? []
-                        delegate: BarPillItem {
-                            required property string modelData
-                            itemId: modelData
-                            vertical: false
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     FocusedScrollMouseArea { // Left side | scroll to change brightness
         id: barLeftSideMouseArea
-        visible: (Config.options.bar.style !== "pills") && !root.useDynamicDefaultBar
+        visible: (Config.options.bar.style !== "pills")
 
         anchors {
             top: parent.top
@@ -285,7 +127,7 @@ Item { // Bar content region
 
     Row { // Middle section
         id: middleSection
-        visible: (Config.options.bar.style !== "pills") && !root.useDynamicDefaultBar
+        visible: (Config.options.bar.style !== "pills")
         anchors {
             top: parent.top
             bottom: parent.bottom
@@ -378,7 +220,7 @@ Item { // Bar content region
 
     FocusedScrollMouseArea { // Right side | scroll to change volume
         id: barRightSideMouseArea
-        visible: (Config.options.bar.style !== "pills") && !root.useDynamicDefaultBar
+        visible: (Config.options.bar.style !== "pills")
         clip: true
 
         anchors {
