@@ -372,6 +372,10 @@ Singleton {
         root.enqueueOp({ op: "auth" });
     }
 
+    function load() {
+        root.refreshStatus();
+    }
+
     function cancelAuth() {
         if (!root.authorizing) return;
         if (root.activeOp && root.activeOp.op === "auth") {

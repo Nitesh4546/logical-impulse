@@ -35,6 +35,7 @@ ShellRoot {
         PolkitService.ensureAgent()
         UsageTracker.isTracker = true
         UsageTracker.load()
+        GoogleSync.load()
     }
 
 
