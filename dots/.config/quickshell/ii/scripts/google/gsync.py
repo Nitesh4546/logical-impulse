@@ -1,4 +1,4 @@
-#!/usr/bin/env -S /bin/sh -c "source \$(eval echo \${ILLOGICAL_IMPULSE_VIRTUAL_ENV:-~/.local/state/quickshell/.venv})/bin/activate&&exec python -E \"\$0\" \"\$@\""
+#!/usr/bin/env -S /bin/sh -c "source \$(eval echo \${LOGICAL_IMPULSE_VIRTUAL_ENV:-~/.local/state/quickshell/.venv})/bin/activate&&exec python -E \"\$0\" \"\$@\""
 """
 Unified Google Calendar + Tasks OAuth2 & Sync CLI for Quickshell.
 Stdout contract:
