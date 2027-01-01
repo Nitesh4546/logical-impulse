@@ -144,6 +144,8 @@ ContentPage {
             RippleButtonWithIcon {
                 materialIcon: "auto_stories"
                 mainText: Translation.tr("Documentation")
+                colBackground: Appearance.colors.colLayer1
+                colBackgroundHover: Appearance.colors.colPrimaryContainer
                 onClicked: {
                     Qt.openUrlExternally(SystemInfo.documentationUrl)
                 }
@@ -151,6 +153,8 @@ ContentPage {
             RippleButtonWithIcon {
                 materialIcon: "support"
                 mainText: Translation.tr("Help & Support")
+                colBackground: Appearance.colors.colLayer1
+                colBackgroundHover: Appearance.colors.colPrimaryContainer
                 onClicked: {
                     Qt.openUrlExternally(SystemInfo.supportUrl)
                 }
@@ -158,6 +162,8 @@ ContentPage {
             RippleButtonWithIcon {
                 materialIcon: "bug_report"
                 mainText: Translation.tr("Report a Bug")
+                colBackground: Appearance.colors.colLayer1
+                colBackgroundHover: Appearance.colors.colPrimaryContainer
                 onClicked: {
                     Qt.openUrlExternally(SystemInfo.bugReportUrl)
                 }
@@ -166,6 +172,8 @@ ContentPage {
                 materialIcon: "policy"
                 materialIconFill: false
                 mainText: Translation.tr("Privacy Policy")
+                colBackground: Appearance.colors.colLayer1
+                colBackgroundHover: Appearance.colors.colPrimaryContainer
                 onClicked: {
                     Qt.openUrlExternally(SystemInfo.privacyPolicyUrl)
                 }
@@ -220,6 +228,8 @@ ContentPage {
             RippleButtonWithIcon {
                 materialIcon: "folder"
                 mainText: Translation.tr("Files")
+                colBackground: Appearance.colors.colLayer1
+                colBackgroundHover: Appearance.colors.colPrimaryContainer
                 onClicked: {
                     Qt.openUrlExternally("https://github.com/Nitesh4546/logical-impulse")
                 }
@@ -227,6 +237,8 @@ ContentPage {
             RippleButtonWithIcon {
                 materialIcon: "bug_report"
                 mainText: Translation.tr("Issues")
+                colBackground: Appearance.colors.colLayer1
+                colBackgroundHover: Appearance.colors.colPrimaryContainer
                 onClicked: {
                     Qt.openUrlExternally("https://github.com/Nitesh4546/logical-impulse/issues")
                 }
@@ -237,8 +249,8 @@ ContentPage {
                     ? Translation.tr("Updating…")
                     : Translation.tr("Update dotfiles")
                 enabled: !aboutRoot.runningAction
-                colBackground: Appearance.colors.colPrimaryContainer
-                colBackgroundHover: Appearance.colors.colPrimaryContainerHover
+                colBackground: Appearance.colors.colLayer1
+                colBackgroundHover: Appearance.colors.colPrimaryContainer
                 onClicked: aboutRoot.runDotfilesAction("update")
             }
             RippleButtonWithIcon {
@@ -247,6 +259,8 @@ ContentPage {
                     ? Translation.tr("Restoring…")
                     : Translation.tr("Backtrack")
                 enabled: !aboutRoot.runningAction && aboutRoot.hasBackup
+                colBackground: Appearance.colors.colLayer1
+                colBackgroundHover: Appearance.colors.colPrimaryContainer
                 onClicked: aboutRoot.runDotfilesAction("rollback")
                 StyledToolTip {
                     text: aboutRoot.hasBackup
@@ -397,19 +411,42 @@ ContentPage {
     }
 
     ContentSection {
-        icon: "swap_horiz"
-        title: Translation.tr("Config Export & Import")
+        icon: "tune"
+        title: Translation.tr("Configuration")
 
         Flow {
             Layout.fillWidth: true
             spacing: 8
 
             RippleButtonWithIcon {
+                id: openConfigFileBtn
+                property bool justCopied: false
+                materialIcon: justCopied ? "check" : "edit"
+                mainText: justCopied ? Translation.tr("Path copied") : Translation.tr("Config file")
+                colBackground: Appearance.colors.colLayer1
+                colBackgroundHover: Appearance.colors.colPrimaryContainer
+                onClicked: Qt.openUrlExternally(`${Directories.config}/logical-impulse/config.json`)
+                altAction: () => {
+                    Quickshell.clipboardText = CF.FileUtils.trimFileProtocol(`${Directories.config}/logical-impulse/config.json`);
+                    openConfigFileBtn.justCopied = true;
+                    configCopyTimer.restart();
+                }
+                StyledToolTip {
+                    text: Translation.tr("Open the shell config file\nAlternatively right-click to copy path")
+                }
+                Timer {
+                    id: configCopyTimer
+                    interval: 1500
+                    onTriggered: openConfigFileBtn.justCopied = false
+                }
+            }
+
+            RippleButtonWithIcon {
                 materialIcon: "upload"
                 mainText: Translation.tr("Export config")
                 enabled: !aboutRoot.configBusy
-                colBackground: Appearance.colors.colPrimaryContainer
-                colBackgroundHover: Appearance.colors.colPrimaryContainerHover
+                colBackground: Appearance.colors.colLayer1
+                colBackgroundHover: Appearance.colors.colPrimaryContainer
                 onClicked: exportConfigDialog.open()
             }
 
@@ -417,6 +454,8 @@ ContentPage {
                 materialIcon: "download"
                 mainText: Translation.tr("Import config")
                 enabled: !aboutRoot.configBusy
+                colBackground: Appearance.colors.colLayer1
+                colBackgroundHover: Appearance.colors.colPrimaryContainer
                 onClicked: importConfigDialog.open()
             }
         }
