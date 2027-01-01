@@ -24,7 +24,7 @@ Singleton {
     }
 
     property string imageSearchEngineBaseUrl: Config.options.search.imageSearch.imageSearchEngineBaseUrl
-    property string fileUploadApiEndpoint: "https://uguu.se/upload"
+    property string fileUploadApiEndpoint: "https://pomf.lain.la/upload.php"
 
     function getCommand(x, y, width, height, screenshotPath, action, saveDir = "") {
         // Set command for action
@@ -32,15 +32,13 @@ Singleton {
         const ry = Math.round(y);
         const rw = Math.round(width);
         const rh = Math.round(height);
-        const cropBase = `magick ${StringUtils.shellSingleQuoteEscape(screenshotPath)} `
+        const escapedPath = StringUtils.shellSingleQuoteEscape(screenshotPath);
+        const cropBase = `magick '${escapedPath}' `
             + `-crop ${rw}x${rh}+${rx}+${ry} +repage`
         const cropToStdout = `${cropBase} -`
-        const cropInPlace = `${cropBase} '${StringUtils.shellSingleQuoteEscape(screenshotPath)}'`
-        const cleanup = `rm '${StringUtils.shellSingleQuoteEscape(screenshotPath)}'`
+        const cropInPlace = `${cropBase} '${escapedPath}'`
+        const cleanup = `rm -f '${escapedPath}'`
         const slurpRegion = `${rx},${ry} ${rw}x${rh}`
-        const uploadAndGetUrl = (filePath) => {
-            return `curl -sF files[]=@'${StringUtils.shellSingleQuoteEscape(filePath)}' ${root.fileUploadApiEndpoint} | jq -r '.files[0].url'`
-        }
         const annotationCommand = `${Config.options.regionSelector.annotation.useSatty ? "satty" : "swappy"} -f -`;
         switch (action) {
             case ScreenshotAction.Action.Copy:
@@ -63,7 +61,15 @@ Singleton {
                 return ["bash", "-c", `${cropToStdout} | ${annotationCommand} && ${cleanup}`]
                 break;
             case ScreenshotAction.Action.Search:
-                return ["bash", "-c", `${cropInPlace} && xdg-open "${root.imageSearchEngineBaseUrl}$(${uploadAndGetUrl(screenshotPath)})" && ${cleanup}`]
+                return ["bash", "-c",
+                    `trap "${cleanup}" EXIT; ` +
+                    `${cropInPlace} && ` +
+                    `url="$(curl -sS -m 15 -F 'files[]=@${escapedPath}' '${root.fileUploadApiEndpoint}' 2>/dev/null | jq -r '.files[0].url // empty' 2>/dev/null)"; ` +
+                    `if [[ ! "$url" =~ ^https?:// ]]; then url="$(curl -sS -m 15 -F 'reqtype=fileupload' -F 'fileToUpload=@${escapedPath}' 'https://catbox.moe/user/api.php' 2>/dev/null)"; fi; ` +
+                    `if [[ ! "$url" =~ ^https?:// ]]; then url="$(curl -sS -m 15 -F 'files[]=@${escapedPath}' 'https://uguu.se/upload' 2>/dev/null | jq -r '.files[0].url // empty' 2>/dev/null)"; fi; ` +
+                    `if [[ "$url" =~ ^https?:// ]]; then encoded="$(printf '%s' "$url" | jq -sRr @uri)"; xdg-open "${root.imageSearchEngineBaseUrl}$encoded"; ` +
+                    `else notify-send "Google Lens" "Failed to upload screenshot for image search."; fi`
+                ]
                 break;
             case ScreenshotAction.Action.CharRecognition:
                 return ["bash", "-c", `${cropInPlace} && tesseract '${StringUtils.shellSingleQuoteEscape(screenshotPath)}' stdout -l $(tesseract --list-langs | awk 'NR>1{print $1}' | tr '\\n' '+' | sed 's/\\+$/\\n/') | wl-copy && ${cleanup}`]
