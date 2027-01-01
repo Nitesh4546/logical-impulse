@@ -787,6 +787,151 @@ ContentPage {
     }
 
     ContentSection {
+        icon: "bedtime"
+        title: Translation.tr("Power & idle")
+
+        ConfigRow {
+            uniform: true
+            ConfigSwitch {
+                buttonIcon: "schedule"
+                text: Translation.tr("Enable idle actions")
+                checked: Config.options?.idle?.enable ?? true
+                onCheckedChanged: Config.options.idle.enable = checked
+                StyledToolTip {
+                    text: Translation.tr("Automatically lock, turn off screen, or sleep when unattended (via hypridle).")
+                }
+            }
+            ConfigSwitch {
+                buttonIcon: "battery_charging_full"
+                text: Translation.tr("Separate battery & plugged in")
+                enabled: Config.options?.idle?.enable ?? true
+                checked: Config.options?.idle?.separateBatteryAC ?? true
+                onCheckedChanged: Config.options.idle.separateBatteryAC = checked
+            }
+        }
+
+        ColumnLayout {
+            visible: Config.options?.idle?.enable ?? true
+            spacing: 8
+
+            // On battery profile (shown when separateBatteryAC is ON)
+            ContentSubsection {
+                visible: Config.options?.idle?.separateBatteryAC ?? true
+                title: Translation.tr("On battery (0 = never)")
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+
+                    ConfigRow {
+                        uniform: true
+                        ConfigSpinBox {
+                            icon: "lock"
+                            text: Translation.tr("Lock (min)")
+                            value: Config.options?.idle?.battery?.lockMin ?? 5
+                            from: 0
+                            to: 120
+                            stepSize: 1
+                            onValueChanged: Config.options.idle.battery.lockMin = value
+                        }
+                        ConfigSpinBox {
+                            icon: "monitor"
+                            text: Translation.tr("Screen off (min)")
+                            value: Config.options?.idle?.battery?.screenOffMin ?? 7
+                            from: 0
+                            to: 120
+                            stepSize: 1
+                            onValueChanged: Config.options.idle.battery.screenOffMin = value
+                        }
+                    }
+                    ConfigSpinBox {
+                        icon: "bedtime"
+                        text: Translation.tr("Sleep (min)")
+                        value: Config.options?.idle?.battery?.sleepMin ?? 15
+                        from: 0
+                        to: 180
+                        stepSize: 1
+                        onValueChanged: Config.options.idle.battery.sleepMin = value
+                    }
+                }
+            }
+
+            // Plugged in (or shared) profile
+            ContentSubsection {
+                title: (Config.options?.idle?.separateBatteryAC ?? true)
+                    ? Translation.tr("Plugged in (0 = never)")
+                    : Translation.tr("Timeouts (0 = never)")
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+
+                    ConfigRow {
+                        uniform: true
+                        ConfigSpinBox {
+                            icon: "lock"
+                            text: Translation.tr("Lock (min)")
+                            value: Config.options?.idle?.ac?.lockMin ?? 10
+                            from: 0
+                            to: 120
+                            stepSize: 1
+                            onValueChanged: Config.options.idle.ac.lockMin = value
+                        }
+                        ConfigSpinBox {
+                            icon: "monitor"
+                            text: Translation.tr("Screen off (min)")
+                            value: Config.options?.idle?.ac?.screenOffMin ?? 15
+                            from: 0
+                            to: 120
+                            stepSize: 1
+                            onValueChanged: Config.options.idle.ac.screenOffMin = value
+                        }
+                    }
+                    ConfigSpinBox {
+                        icon: "bedtime"
+                        text: Translation.tr("Sleep (min)")
+                        value: Config.options?.idle?.ac?.sleepMin ?? 30
+                        from: 0
+                        to: 180
+                        stepSize: 1
+                        onValueChanged: Config.options.idle.ac.sleepMin = value
+                    }
+                }
+            }
+
+            ConfigRow {
+                uniform: true
+                ConfigSwitch {
+                    buttonIcon: "lock_clock"
+                    text: Translation.tr("Lock before sleep")
+                    checked: Config.options?.idle?.lockBeforeSleep ?? true
+                    onCheckedChanged: Config.options.idle.lockBeforeSleep = checked
+                }
+                ConfigSwitch {
+                    buttonIcon: "play_circle"
+                    text: Translation.tr("Respect media inhibitors")
+                    checked: Config.options?.idle?.respectInhibitors ?? true
+                    onCheckedChanged: Config.options.idle.respectInhibitors = checked
+                }
+            }
+
+            ConfigSwitch {
+                buttonIcon: "brightness_low"
+                text: Translation.tr("Dim screen 30s before lock")
+                checked: Config.options?.idle?.dimBeforeLock ?? false
+                onCheckedChanged: Config.options.idle.dimBeforeLock = checked
+            }
+
+            StyledText {
+                text: Translation.tr("Active profile: %1 · Changes apply automatically to hypridle")
+                    .arg((Battery.available && !Battery.isPluggedIn) ? Translation.tr("Battery") : Translation.tr("Plugged in"))
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                color: Appearance.colors.colSubtext
+            }
+        }
+    }
+
+    ContentSection {
         icon: "work_alert"
         title: Translation.tr("Work safety")
 
