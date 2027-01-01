@@ -993,11 +993,10 @@ Item {
                                         }
                                     }
 
-                                    ToolTip {
+                                    EventHoverPopup {
                                         visible: allDayHover.hovered
-                                        delay: 250
-                                        timeout: 0
-                                        text: root.formatEventTooltip(modelData)
+                                        eventItem: modelData
+                                        timeLabel: Translation.tr("All day")
                                     }
 
                                 }
@@ -1377,11 +1376,14 @@ Item {
                                         }
                                     }
 
-                                    ToolTip {
+                                    EventHoverPopup {
                                         visible: eventHover.hovered && !root.isDraggingEvent
-                                        delay: 200
-                                        timeout: 0
-                                        text: root.formatEventTooltip(modelData)
+                                        eventItem: modelData
+                                        timeLabel: {
+                                            let startMin = root.parseTimeToMinutes(modelData.start);
+                                            let endMin = root.parseTimeToMinutes(modelData.end);
+                                            return root.formatTimeMinutes(startMin) + " - " + root.formatTimeMinutes(endMin);
+                                        }
                                     }
 
                                     Column {
