@@ -24,8 +24,8 @@ PICTURES_DIR=$(get_pictures_dir)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 mkdir -p "$PICTURES_DIR/Wallpapers"
-illogicalImpulseConfigPath="$XDG_CONFIG_HOME/illogical-impulse/config.json"
-userAgent=$(jq -r '.networking.userAgent // empty' "$illogicalImpulseConfigPath" 2>/dev/null || true)
+logicalImpulseConfigPath="$XDG_CONFIG_HOME/logical-impulse/config.json"
+userAgent=$(jq -r '.networking.userAgent // empty' "$logicalImpulseConfigPath" 2>/dev/null || true)
 userAgent="${userAgent:-Mozilla/5.0}"
 
 genres=("landscape" "abstract")
@@ -54,7 +54,7 @@ ext="${link##*.}"
 ext="${ext%%\?*}"
 ext="${ext:-jpg}"
 downloadPath="$PICTURES_DIR/Wallpapers/wallhaven_${wallId:-random}.${ext}"
-currentWallpaperPath=$(jq -r '.background.wallpaperPath // empty' "$illogicalImpulseConfigPath" 2>/dev/null || true)
+currentWallpaperPath=$(jq -r '.background.wallpaperPath // empty' "$logicalImpulseConfigPath" 2>/dev/null || true)
 if [[ "$downloadPath" == "$currentWallpaperPath" ]]; then
     downloadPath="$PICTURES_DIR/Wallpapers/wallhaven_${wallId:-random}-1.${ext}"
 fi

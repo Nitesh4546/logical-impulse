@@ -1,7 +1,7 @@
-#!/usr/bin/env -S /bin/sh -c "source \$(eval echo \${ILLOGICAL_IMPULSE_VIRTUAL_ENV:-~/.local/state/quickshell/.venv})/bin/activate&&exec python -E \"\$0\" \"\$@\""
+#!/usr/bin/env -S /bin/sh -c "source \$(eval echo \${LOGICAL_IMPULSE_VIRTUAL_ENV:-~/.local/state/quickshell/.venv})/bin/activate&&exec python -E \"\$0\" \"\$@\""
 """
 Google Calendar OAuth2 & CRUD/Sync helper for Quickshell CalendarService.
-Uses google-auth-oauthlib and google-api-python-client from $ILLOGICAL_IMPULSE_VIRTUAL_ENV.
+Uses google-auth-oauthlib and google-api-python-client from $LOGICAL_IMPULSE_VIRTUAL_ENV.
 """
 
 import argparse
