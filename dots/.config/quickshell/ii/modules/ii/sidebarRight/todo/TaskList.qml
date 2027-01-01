@@ -97,9 +97,9 @@ Item {
         id: listView
         anchors.fill: parent
         spacing: root.todoListItemSpacing
-        animateAppearance: true
+        animateAppearance: false
         animateMovement: true
-        reuseItems: true
+        reuseItems: false
         cacheBuffer: 300
 
         remove: Transition {
@@ -139,10 +139,7 @@ Item {
             }
         }
 
-        model: ScriptModel {
-            objectProp: "id"
-            values: root.taskList
-        }
+        model: root.taskList
         delegate: Item {
             id: todoItem
             required property int index
@@ -155,7 +152,7 @@ Item {
             property int editPriority: 0
             property bool isInteractingWithControls: false
 
-            property bool cardEntered: !(Config.options?.sidebar?.tabAnimations ?? true)
+            property bool cardEntered: true
             property bool isAnimatingOut: false
 
             function resetDelegateState() {
@@ -164,6 +161,7 @@ Item {
                 isAnimatingOut = false;
                 cardEntered = true;
                 todoItem.opacity = Qt.binding(() => (todoItem.isAnimatingOut ? 0 : (todoItem.cardEntered ? 1 : 0)));
+                todoItem.scale = 1;
                 todoItem.implicitHeight = Qt.binding(() => todoItemRectangle.implicitHeight);
                 cardTranslate.x = Qt.binding(() => (todoItem.isAnimatingOut ? (todoItem.width * 0.35) : 0));
                 cardTranslate.y = Qt.binding(() => (todoItem.cardEntered ? 0 : 8));
@@ -208,12 +206,7 @@ Item {
             }
 
             Component.onCompleted: {
-                if ((Config.options?.sidebar?.tabAnimations ?? true) && index < 8) {
-                    staggerTimer.interval = index * 20;
-                    staggerTimer.start();
-                } else {
-                    cardEntered = true;
-                }
+                cardEntered = true;
             }
 
             Timer {
@@ -321,6 +314,7 @@ Item {
             }
 
             implicitHeight: todoItemRectangle.implicitHeight
+            height: todoItemRectangle.implicitHeight
             width: ListView.view.width
             clip: true
 
