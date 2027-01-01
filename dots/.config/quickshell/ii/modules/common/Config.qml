@@ -450,6 +450,8 @@ Singleton {
                     property bool showDarkModeToggle: true
                     property bool showPerformanceProfileToggle: false
                     property bool showScreenRecord: false
+                    property bool showOcr: false
+                    property bool showQrScanner: false
                 }
                 property JsonObject workspaces: JsonObject {
                     property bool monochromeIcons: true
@@ -852,6 +854,24 @@ Singleton {
 
             property JsonObject hacks: JsonObject {
                 property int arbitraryRaceConditionDelay: 20 // milliseconds
+            }
+
+            property JsonObject idle: JsonObject {
+                property bool enable: true
+                property bool separateBatteryAC: true
+                property bool lockBeforeSleep: true
+                property bool respectInhibitors: true
+                property bool dimBeforeLock: false
+                property JsonObject battery: JsonObject {
+                    property int lockMin: 5
+                    property int screenOffMin: 7
+                    property int sleepMin: 15
+                }
+                property JsonObject ac: JsonObject {
+                    property int lockMin: 10
+                    property int screenOffMin: 15
+                    property int sleepMin: 30
+                }
             }
 
             property JsonObject gameMode: JsonObject {
