@@ -297,7 +297,7 @@ Item {
             SecondaryTabBar {
                 id: tabBar
                 Layout.fillWidth: true
-                currentIndex: swipeView.currentIndex
+                currentIndex: 0
                 onCurrentIndexChanged: {
                     root.activeEditingTaskId = "";
                 }
@@ -389,18 +389,18 @@ Item {
             }
         }
 
-        SwipeView {
+        StackLayout {
             id: swipeView
             Layout.topMargin: 10
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 10
-            clip: true
             currentIndex: tabBar.currentIndex
 
             // To Do tab
             TaskList {
                 id: unfinishedTaskList
+                Layout.fillWidth: true
+                Layout.fillHeight: true
                 listBottomPadding: root.fabSize + root.fabMargins * 2
                 emptyPlaceholderIcon: "check_circle"
                 emptyPlaceholderText: Translation.tr("Nothing here!")
@@ -418,6 +418,8 @@ Item {
             }
             TaskList {
                 id: doneTaskList
+                Layout.fillWidth: true
+                Layout.fillHeight: true
                 listBottomPadding: root.fabSize + root.fabMargins * 2
                 emptyPlaceholderIcon: "checklist"
                 emptyPlaceholderText: Translation.tr("Finished tasks will go here")
@@ -434,17 +436,6 @@ Item {
                 onEditDueRequested: (originalIndex, task) => {
                     root.openEditDueDialog(originalIndex, task);
                 }
-            }
-
-            Binding {
-                target: unfinishedTaskList
-                property: "activeEditingTaskId"
-                value: root.activeEditingTaskId
-            }
-            Binding {
-                target: doneTaskList
-                property: "activeEditingTaskId"
-                value: root.activeEditingTaskId
             }
         }
     }
