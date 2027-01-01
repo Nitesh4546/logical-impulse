@@ -33,7 +33,9 @@ Built on [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) with a pi
   <a href="#-preview">Preview</a> •
   <a href="#-widgets">Widgets</a> •
   <a href="#-highlights">Highlights</a> •
-  <a href="#-quick-start">Quick Start</a> •
+  <a href="#-install">Install</a> •
+  <a href="#-update">Update</a> •
+  <a href="#-uninstall">Uninstall</a> •
   <a href="#-keybinds">Keybinds</a> •
   <a href="#-repository-structure">Structure</a> •
   <a href="#-customization">Customization</a> •
@@ -216,38 +218,116 @@ Built into `dots/.config/quickshell/ii/modules/ii/bar/`:
 
 ---
 
-## 📦 Quick Start
+## 📦 Install
+
+> **Run as a normal user.** `./setup` calls `prevent_sudo_or_root` and exits if run with `sudo` or as `root`. It prompts for `sudo` only on steps that need it.
 
 ```bash
-git clone https://github.com/Nitesh4546/logical-impulse.git
+cd ~/.cache
+git clone https://github.com/Nitesh4546/logical-impulse
 cd logical-impulse
 ./setup install
 ```
 
-> **Note:** Configuration is installed to `~/.config/logical-impulse/` and the Python virtual environment is referenced via `$LOGICAL_IMPULSE_VIRTUAL_ENV` (defaulting to `~/.local/state/quickshell/.venv`).
+- Do **not** use a shallow clone (`--depth 1`): `1.deps-router.sh` relies on git commit history.
+- Install system-level hardware drivers (such as Nvidia drivers) yourself first.
+- During setup, you'll be asked whether to confirm each command (`y` default, `n` automatic, `a` abort).
 
-### Updating
+### Supported Distributions
 
-```bash
-git stash && git pull && ./setup install
-```
+Dependency scripts live under `sdata/` for:
+- **Arch Linux** (`sdata/dist-arch/`, primary)
+- **Fedora** (`sdata/dist-fedora/`)
+- **Gentoo** (`sdata/dist-gentoo/`)
+- **Nix** (`sdata/dist-nix/`)
+
+### What `./setup install` Runs
+
+1. **Greeting (`0.greeting.sh`):** detects your distro and asks whether to confirm every command.
+2. **Dependencies (`1.deps-router.sh`):** installs required packages for your distro.
+3. **System setups (`2.setups.sh`):** configures services, groups, and permissions.
+4. **Dotfiles (`3.files.sh`):** backs up conflicting files to `~/ii-original-dots-backup`, copies `dots/.config/`, `dots/.local/bin/wifi-hotspot`, and fonts.
+5. **Hyprland plugins (`4.plugins.sh`):** optionally builds and installs `hypr-window-rotate` (`Super + O` / `Super + Shift + O`) and `hypr-appguard` (`Super + U`). Non-fatal if skipped; retry later with `./setup install-plugins`.
+
+> **Note:** Live Quickshell config is stored in `~/.config/logical-impulse/` and the Python virtual environment uses `$LOGICAL_IMPULSE_VIRTUAL_ENV` (defaulting to `~/.local/state/quickshell/.venv`).
 
 ### `./setup` Subcommands
 
 | Command | Description |
 | --- | --- |
-| `./setup install` | Full (re)install: dependencies, system setups, and config files |
-| `./setup install-deps` | Install system dependencies only |
-| `./setup install-setups` | Configure system services and permissions only |
-| `./setup install-files` | Copy dotfiles into `~/.config` and `~/.local` only |
-| `./setup exp-update` | *(Experimental)* Update without a full reinstall |
+| `./setup install` | Full (re)install (steps 0–4) |
+| `./setup install-deps` | Step 1 only: install system dependencies |
+| `./setup install-setups` | Step 2 only: configure system services and permissions |
+| `./setup install-files` | Step 3 only: copy dotfiles into `~/.config` and `~/.local` |
+| `./setup install-plugins` | Step 4 only: install optional Hyprland plugins |
+| `./setup exp-update` | *(Experimental)* Sync changed files without a full reinstall |
 | `./setup exp-merge` | *(Experimental)* Merge upstream changes using `git rebase` |
-| `./setup resetfirstrun` | Reset first-run state |
-| `./setup uninstall` | Uninstall installed dotfiles |
+| `./setup resetfirstrun` | Reset first-run state so the first-run flow runs again |
+| `./setup uninstall` | Interactive uninstaller |
 | `./setup checkdeps` | *(Dev)* Check Arch/AUR package availability |
-| `./setup help` | Show all available subcommands and flags |
+| `./setup help` | Show all available subcommands (`./setup <subcommand> -h` for flags) |
 
-If something misbehaves, run `./diagnose` from the repository root to collect environment diagnostics.
+### Common `./setup install` Flags
+
+| Flag | Effect |
+| --- | --- |
+| `-f`, `--force` | Skip confirmation prompts |
+| `-F`, `--firstrun` | Act like it is the first run |
+| `-c`, `--clean` | Remove `${REPO_ROOT}/cache` first |
+| `-s`, `--skip-sysupdate` | Skip system upgrade (e.g. `sudo pacman -Syu`) |
+| `--core` | Skip `plasmaintg`, Fish, fontconfig, and misc configs |
+| `--skip-backup` | Do not back up conflicting files |
+| `--skip-alldeps` / `--skip-allsetups` / `--skip-allfiles` | Skip a full install step |
+| `--skip-hyprland` / `--skip-quickshell` / `--skip-fish` / `--skip-fontconfig` / `--skip-miscconf` | Skip a specific config target |
+| `--exp-files` | Use the experimental YAML file-copy script (`3.files-exp.yaml`) |
+| `--via-nix` | Experimental Nix/Home-manager dependency setup |
+
+---
+
+## 🔄 Update
+
+### Update from Terminal
+
+If `~/.cache/logical-impulse` already exists:
+
+```bash
+cd ~/.cache/logical-impulse
+git stash && git pull && ./setup install
+```
+
+- `git stash` sets aside uncommitted local edits so `git pull` runs cleanly (`git stash pop` restores them afterward if needed).
+- If dependencies did not change, you can update only config files with `./setup install-files`.
+
+### Update from Settings
+
+You can also update directly inside Quickshell: open **Settings** (`Super + I`) → **About** → **Dotfiles**, then click **Update dotfiles**. It runs `scripts/dotfiles/update_dotfiles.sh`, saves up to 5 backups under `~/.local/share/logical-impulse-updater/backups`, and provides **Backtrack** to roll back to a previous backup.
+
+<div align="center">
+  <img src="docs/assets/settings-update.png" alt="Settings About tab showing Dotfiles section with Files, Issues, Update dotfiles, and Backtrack buttons" width="720" />
+  <br />
+  <sub><b>Settings → About → Dotfiles</b> — One-click update and backup rollback inside Quickshell.</sub>
+</div>
+
+---
+
+## 🗑️ Uninstall
+
+> **Review the deletion list carefully.** The uninstaller warns that it is not fully tested and may not revert every change.
+
+```bash
+cd logical-impulse
+./setup uninstall
+```
+
+For each deletion list (installed targets from the installer listfile and empty config/data directories), the prompt accepts:
+- `v` — view the list (`less` or `cat`)
+- `e` — edit the list in `$EDITOR` / `nano` / `vim` / `nvim` / `vi`
+- `y` — delete every listed path
+- `q` — quit without deleting
+
+Paths outside `$HOME` trigger an extra per-path confirmation.
+
+If something misbehaves, run `./diagnose` from the repository root to collect environment diagnostics (press `n` at the upload prompt unless you want to share `diagnose.result`).
 
 ---
 
