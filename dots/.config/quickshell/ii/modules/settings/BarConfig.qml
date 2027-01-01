@@ -315,6 +315,25 @@ ContentPage {
                     Config.options.bar.utilButtons.showScreenRecord = checked;
                 }
             }
+            ConfigSwitch {
+                buttonIcon: "document_scanner"
+                text: Translation.tr("OCR")
+                checked: Config.options.bar.utilButtons.showOcr
+                onCheckedChanged: {
+                    Config.options.bar.utilButtons.showOcr = checked;
+                }
+            }
+        }
+        ConfigRow {
+            uniform: true
+            ConfigSwitch {
+                buttonIcon: "qr_code_scanner"
+                text: Translation.tr("QR scanner")
+                checked: Config.options.bar.utilButtons.showQrScanner
+                onCheckedChanged: {
+                    Config.options.bar.utilButtons.showQrScanner = checked;
+                }
+            }
         }
     }
 

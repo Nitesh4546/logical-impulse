@@ -51,7 +51,7 @@ Singleton {
         return acc;
     }, []).sort()
 
-    // Load user action scripts from ~/.config/illogical-impulse/actions/
+    // Load user action scripts from ~/.config/logical-impulse/actions/
     // Uses FolderListModel to auto-reload when scripts are added/removed
     property var userActionScripts: {
         const actions = [];
@@ -116,6 +116,24 @@ Singleton {
                 const count = syntaxMatch[1] ? parseInt(syntaxMatch[1]) : 1;
                 const isImage = !!syntaxMatch[2];
                 Cliphist.superpaste(count, isImage);
+            }
+        },
+        {
+            action: "learn",
+            execute: () => {
+                GlobalStates.learningPathsOpen = true;
+            }
+        },
+        {
+            action: "ocr",
+            execute: () => {
+                Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "ocr"]);
+            }
+        },
+        {
+            action: "qr",
+            execute: () => {
+                Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "qr"]);
             }
         },
         {
@@ -488,6 +506,11 @@ Singleton {
             }
             return null;
         }).filter(Boolean);
+
+        //////// Action prefix: show only matching actions /////////
+        if (root.query.startsWith(Config.options.search.prefix.action)) {
+            return launcherActionObjects;
+        }
 
         //////// Prioritized by prefix /////////
         let result = [];

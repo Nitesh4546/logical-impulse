@@ -139,6 +139,8 @@ Item {
                 case "notifications": return notificationsComp;
                 case "bluetooth": return bluetoothComp;
                 case "keyboard": return keyboardComp;
+                case "ocr": return ocrComp;
+                case "qrScanner": return qrScannerComp;
                 default: return null;
                 }
             }
@@ -623,6 +625,54 @@ Item {
         HyprlandXkbIndicator {
             vertical: pillItemRoot.vertical
             color: Appearance.colors.colOnLayer0
+        }
+    }
+
+    Component {
+        id: ocrComp
+        RippleButton {
+            id: ocrBtn
+            implicitWidth: pillItemRoot.buttonSize
+            implicitHeight: pillItemRoot.buttonSize
+            buttonRadius: Appearance.rounding.full
+            colBackground: "transparent"
+            colBackgroundHover: Appearance.colors.colLayer1Hover
+            colRipple: Appearance.colors.colLayer1Active
+            onClicked: Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "ocr"])
+            MaterialSymbol {
+                anchors.centerIn: parent
+                text: "document_scanner"
+                iconSize: pillItemRoot.pillIconSize
+                color: Appearance.colors.colOnLayer0
+            }
+            PopupToolTip {
+                visible: ocrBtn.hovered
+                text: Translation.tr("Extract text (OCR)")
+            }
+        }
+    }
+
+    Component {
+        id: qrScannerComp
+        RippleButton {
+            id: qrBtn
+            implicitWidth: pillItemRoot.buttonSize
+            implicitHeight: pillItemRoot.buttonSize
+            buttonRadius: Appearance.rounding.full
+            colBackground: "transparent"
+            colBackgroundHover: Appearance.colors.colLayer1Hover
+            colRipple: Appearance.colors.colLayer1Active
+            onClicked: Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "qr"])
+            MaterialSymbol {
+                anchors.centerIn: parent
+                text: "qr_code_scanner"
+                iconSize: pillItemRoot.pillIconSize
+                color: Appearance.colors.colOnLayer0
+            }
+            PopupToolTip {
+                visible: qrBtn.hovered
+                text: Translation.tr("Scan QR code")
+            }
         }
     }
 }

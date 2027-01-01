@@ -36,7 +36,9 @@ Item {
         { id: "resources", name: Translation.tr("Resources"), icon: "memory" },
         { id: "statusIndicators", name: Translation.tr("Status Group"), icon: "tune" },
         { id: "bluetooth", name: Translation.tr("Bluetooth"), icon: "bluetooth" },
-        { id: "keyboard", name: Translation.tr("Keyboard"), icon: "keyboard" }
+        { id: "keyboard", name: Translation.tr("Keyboard"), icon: "keyboard" },
+        { id: "ocr", name: Translation.tr("OCR"), icon: "document_scanner" },
+        { id: "qrScanner", name: Translation.tr("QR Scanner"), icon: "qr_code_scanner" }
     ]
 
     readonly property var shapeOptions: [
