@@ -23,7 +23,9 @@ RowLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 10
+        Layout.minimumWidth: 0
+        clip: true
+        spacing: 8
         OptionalMaterialSymbol {
             icon: root.icon
             opacity: root.enabled ? 1 : 0.4
@@ -31,7 +33,9 @@ RowLayout {
         StyledText {
             id: labelWidget
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
             text: root.text
+            elide: Text.ElideRight
             color: Appearance.colors.colOnSecondaryContainer
             opacity: root.enabled ? 1 : 0.4
         }
@@ -40,6 +44,8 @@ RowLayout {
     StyledSpinBox {
         id: spinBoxWidget
         Layout.fillWidth: false
+        Layout.minimumWidth: implicitWidth
+        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
         value: root.value
     }
 }
