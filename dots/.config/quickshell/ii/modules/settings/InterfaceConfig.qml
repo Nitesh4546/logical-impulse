@@ -1123,7 +1123,7 @@ ContentPage {
                     delegate: Rectangle {
                         id: cursorCard
                         required property var modelData
-                        readonly property bool selected: SystemThemeService.currentCursorTheme === modelData.name
+                        readonly property bool selected: String(SystemThemeService.currentCursorTheme || "").trim().toLowerCase() === String(modelData.name || "").trim().toLowerCase()
 
                         Layout.fillWidth: true
                         Layout.preferredWidth: 0

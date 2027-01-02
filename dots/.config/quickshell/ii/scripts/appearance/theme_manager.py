@@ -252,6 +252,40 @@ def _read_current_settings() -> dict:
             except Exception:
                 pass
 
+    # Fallback to gsettings (GNOME/GTK)
+    if not cursor_theme or not icon_theme:
+        for key, target in (("cursor-theme", "cursor"), ("icon-theme", "icon")):
+            if (target == "cursor" and cursor_theme) or (target == "icon" and icon_theme):
+                continue
+            try:
+                res = subprocess.run(
+                    ["gsettings", "get", "org.gnome.desktop.interface", key],
+                    capture_output=True, text=True, timeout=2
+                )
+                if res.returncode == 0:
+                    val = res.stdout.strip().strip("'\"")
+                    if val:
+                        if target == "cursor":
+                            cursor_theme = val
+                        else:
+                            icon_theme = val
+            except Exception:
+                pass
+
+    # Fallback to ~/.icons/default/index.theme and XCURSOR_THEME
+    if not cursor_theme:
+        default_idx = HOME / ".icons" / "default" / "index.theme"
+        if default_idx.is_file():
+            cp = configparser.ConfigParser(interpolation=None)
+            try:
+                cp.read(default_idx, encoding="utf-8")
+                if cp.has_option("Icon Theme", "Inherits"):
+                    cursor_theme = cp.get("Icon Theme", "Inherits").strip()
+            except Exception:
+                pass
+    if not cursor_theme:
+        cursor_theme = os.environ.get("XCURSOR_THEME", "").strip()
+
     return {
         "cursorTheme": cursor_theme,
         "cursorSize": max(16, min(64, cursor_size)),
