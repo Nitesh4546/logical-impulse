@@ -232,6 +232,8 @@ Item {
         id: horizontalMediaComp
         Media {
             visible: MprisController.activePlayer != null
+            compactTitle: true
+            maxTextWidth: 160
         }
     }
 

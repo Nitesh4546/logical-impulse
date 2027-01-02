@@ -28,6 +28,7 @@ Item {
     property real ringWaveLevel: 0
     property bool coveredHover: false
     property bool isPlaying: MprisController.isPlaying
+    property bool noMedia: false
 
     readonly property bool isPlay: root.role === "play"
 
@@ -370,7 +371,7 @@ Item {
             MaterialSymbol {
                 anchors.centerIn: parent
                 visible: !artClip.visible || !artClip.artLoaded || root.hoveredNow
-                text: root.isPlaying ? "pause" : "play_arrow"
+                text: (root.span === "2x2" && root.noMedia) ? "music_off" : (root.isPlaying ? "pause" : "play_arrow")
                 iconSize: root.span === "3x2" ? 40 : root.span === "2x2" ? 34
                     : root.span === "1x1" ? 22 : 30
                 fill: (root.span === "1x1" || root.span === "2x2") ? 1 : 0
