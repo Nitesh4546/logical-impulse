@@ -8,13 +8,13 @@ import qs.modules.common.widgets
 QuickToggleModel {
     name: Translation.tr("Learn")
     hasStatusText: false
-    toggled: GlobalStates.learningPathsOpen
+    toggled: false
     icon: "school"
 
     mainAction: () => {
         GlobalStates.sidebarRightOpen = false;
-        GlobalStates.learningPathsOpen = !GlobalStates.learningPathsOpen;
+        GlobalStates.learningPathsOpen = true;
     }
 
-    tooltipText: Translation.tr("Open Learning Paths")
+    tooltipText: Translation.tr("Open Learn")
 }

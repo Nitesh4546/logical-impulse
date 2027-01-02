@@ -220,6 +220,7 @@ ButtonMouseArea {
                     id: wsApp
                     property var biggestWindow: wsModel.biggestWindow[index]
                     readonly property bool isLearningPathWindow: /^(brave|chromium|google-chrome)-127\.0\.0\.1/i.test(biggestWindow?.class ?? "")
+                        || (biggestWindow?.title ?? "") === "Learn"
                         || (biggestWindow?.title ?? "").includes("Learning Path")
                     property var mainAppIconSource: isLearningPathWindow
                         ? Quickshell.shellPath("assets/icons/learning-paths.svg")
