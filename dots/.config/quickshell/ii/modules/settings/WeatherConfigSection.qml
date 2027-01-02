@@ -13,18 +13,7 @@ ContentSection {
     icon: "weather_mix"
     title: Translation.tr("Weather")
 
-    // Master enable toggle
-    ConfigSwitch {
-        buttonIcon: "check"
-        text: Translation.tr("Enable Weather")
-        checked: Config.options.bar.weather.enable
-        onCheckedChanged: {
-            Config.options.bar.weather.enable = checked;
-        }
-    }
-
     ColumnLayout {
-        visible: Config.options.bar.weather.enable
         Layout.fillWidth: true
         spacing: 12
         Layout.topMargin: 4

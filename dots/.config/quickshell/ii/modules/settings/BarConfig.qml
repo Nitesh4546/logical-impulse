@@ -334,12 +334,15 @@ ContentPage {
                     Config.options.bar.utilButtons.showQrScanner = checked;
                 }
             }
+            ConfigSwitch {
+                buttonIcon: "cloud"
+                text: Translation.tr("Weather")
+                checked: Config.options.bar.weather.enable
+                onCheckedChanged: {
+                    Config.options.bar.weather.enable = checked;
+                }
+            }
         }
-    }
-
-    Loader {
-        Layout.fillWidth: true
-        source: "WeatherConfigSection.qml"
     }
 
     ContentSection {
