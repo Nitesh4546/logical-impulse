@@ -223,12 +223,12 @@ Scope {
                 const okMsg = parsed.message || Translation.tr("Done");
                 root.showBanner(okMsg, false);
                 const iconPath = FileUtils.trimFileProtocol(Quickshell.shellPath("assets/icons/learning-paths.svg"));
-                Quickshell.execDetached(["notify-send", "-a", "Learning Paths", "-i", iconPath, Translation.tr("Learning Paths"), okMsg]);
+                Quickshell.execDetached(["notify-send", "-a", "Learn", "-i", iconPath, Translation.tr("Learn"), okMsg]);
                 root.confirmingRemoveId = "";
             } else {
                 const msg = (parsed && parsed.message) ? parsed.message : (errRaw || raw || Translation.tr("Command failed (exit %1)").arg(exitCode));
                 root.showBanner(msg, true);
-                Quickshell.execDetached(["notify-send", "-a", "Learning Paths", "-i", "dialog-error", Translation.tr("Learning Paths — Error"), msg]);
+                Quickshell.execDetached(["notify-send", "-a", "Learn", "-i", "dialog-error", Translation.tr("Learn — Error"), msg]);
             }
             if (actionProc.refreshAfter) {
                 root.refreshStatus();
@@ -279,7 +279,7 @@ Scope {
 
     GlobalShortcut {
         name: "learningPathsToggle"
-        description: "Toggles Learning Paths dashboard"
+        description: "Toggles Learn dashboard"
         onPressed: {
             GlobalStates.learningPathsOpen = !GlobalStates.learningPathsOpen;
         }
@@ -291,7 +291,7 @@ Scope {
 
         sourceComponent: FloatingWindow {
             id: panelWin
-            title: Translation.tr("Learning Paths")
+            title: Translation.tr("Learn")
             visible: GlobalStates.learningPathsOpen || cardBg.opacity > 0.01
             color: "transparent"
             implicitWidth: Math.min(1280, Math.max(980, (panelWin.screen?.width ?? 1440) - 96))
@@ -348,7 +348,7 @@ Scope {
                             spacing: 2
 
                             StyledText {
-                                text: Translation.tr("Learning Paths")
+                                text: Translation.tr("Learn")
                                 font.pixelSize: 20
                                 font.weight: Font.DemiBold
                                 color: Appearance.colors.colOnLayer0
@@ -422,7 +422,7 @@ Scope {
                             onClicked: root.helpOpen = !root.helpOpen
 
                             StyledToolTip {
-                                text: Translation.tr("How Learning Paths works")
+                                text: Translation.tr("How Learn works")
                             }
 
                             contentItem: MaterialSymbol {

@@ -684,7 +684,7 @@ ContentPage {
             // Learning Paths policy
             ColumnLayout {
                 ContentSubsectionLabel {
-                    text: Translation.tr("Learning paths")
+                    text: Translation.tr("Learn")
                 }
 
                 ConfigSelectionArray {
