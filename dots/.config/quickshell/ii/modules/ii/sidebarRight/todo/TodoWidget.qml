@@ -394,6 +394,7 @@ Item {
             Layout.topMargin: 10
             Layout.fillWidth: true
             Layout.fillHeight: true
+            clip: true
             currentIndex: tabBar.currentIndex
 
             // To Do tab

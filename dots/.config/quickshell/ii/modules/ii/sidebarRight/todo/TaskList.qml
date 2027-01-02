@@ -96,6 +96,7 @@ Item {
     StyledListView {
         id: listView
         anchors.fill: parent
+        clip: true
         spacing: root.todoListItemSpacing
         animateAppearance: false
         animateMovement: true
