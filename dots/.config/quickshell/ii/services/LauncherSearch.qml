@@ -143,6 +143,24 @@ Singleton {
             }
         },
         {
+            action: "update",
+            execute: () => {
+                Quickshell.execDetached(["bash", "-c",
+                    `notify-send -a 'logical-impulse' -i settings_suggest 'Dotfiles Update' 'Updating dotfiles…'; ` +
+                    `out="$(bash '${Directories.scriptPath}/dotfiles/update_dotfiles.sh' update 2>&1)"; status=$?; ` +
+                    `summary="$(printf '%s\n' "$out" | sed '/^[[:space:]]*$/d' | tail -n 5)"; ` +
+                    `if [ "$status" -eq 0 ]; then notify-send -a 'logical-impulse' -i settings_suggest 'Dotfiles Update' "Update completed.\n\${summary:-Up to date.}"; ` +
+                    `else notify-send -a 'logical-impulse' -i settings_suggest -u critical 'Dotfiles Update' "Update failed (exit $status):\n\${summary:-No error output.}"; fi`
+                ]);
+            }
+        },
+        {
+            action: "updateplugins",
+            execute: () => {
+                Quickshell.execDetached(["bash", `${Directories.scriptPath}/hyprland/update-plugins.sh`]);
+            }
+        },
+        {
             action: "wallpaper",
             execute: () => {
                 Hyprland.dispatch(`hl.dsp.global("quickshell:wallpaperSelectorToggle")`)
