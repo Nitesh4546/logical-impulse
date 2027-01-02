@@ -18,18 +18,7 @@ RippleButton {
     colBackground: Appearance.colors.colLayer2
     toggled: Appearance.m3colors.darkmode === dark
     onClicked: {
-        MaterialThemeLoader.setMode(dark);
-        if (switchDefaultWallpaper) {
-            const cur = (Config.options?.background?.wallpaperPath ?? "").trim();
-            const isDefaultOrEmpty = cur === ""
-                || cur.endsWith("/default_wallpaper.png")
-                || cur.endsWith("/assets/images/dark.png")
-                || cur.endsWith("/assets/images/light.png");
-            if (isDefaultOrEmpty) {
-                const target = dark ? FirstRunExperience.defaultDarkWallpaperPath : FirstRunExperience.defaultLightWallpaperPath;
-                Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode", dark ? "dark" : "light", target]);
-            }
-        }
+        MaterialThemeLoader.setMode(dark, switchDefaultWallpaper ? "default" : "");
     }
     contentItem: Item {
         anchors.centerIn: parent

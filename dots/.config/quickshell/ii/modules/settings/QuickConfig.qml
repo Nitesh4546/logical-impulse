@@ -152,6 +152,9 @@ ContentPage {
             }
 
             ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
                 RippleButtonWithIcon {
                     Layout.fillWidth: true
                     materialIcon: "wallpaper"
@@ -188,10 +191,25 @@ ContentPage {
                         }
                     }
                 }
+
+                RippleButtonWithIcon {
+                    Layout.fillWidth: true
+                    materialIcon: "wallpaper"
+                    mainText: Translation.tr("Default")
+                    StyledToolTip {
+                        text: Translation.tr("Use the default wallpaper that changes automatically with light/dark theme")
+                    }
+                    onClicked: {
+                        const isDark = Appearance.m3colors.darkmode;
+                        const target = isDark ? FirstRunExperience.defaultDarkWallpaperPath : FirstRunExperience.defaultLightWallpaperPath;
+                        Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode", isDark ? "dark" : "light", "--image", target]);
+                    }
+                }
+
                 RowLayout {
                     Layout.alignment: Qt.AlignHCenter
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
+                    Layout.preferredHeight: 96
                     uniformCellSizes: true
 
                     ThemePreferenceButton {
