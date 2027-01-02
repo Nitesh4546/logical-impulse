@@ -35,9 +35,10 @@ MaterialShape { // App icon
     readonly property bool isHotspotApp: (root.appIcon === "wifi_tethering" || String(root.appName).toLowerCase().includes("hotspot") || String(root.appName).toLowerCase().includes("tethering") || String(root.image).includes("wifi_tethering"))
     readonly property bool isOcrApp: (root.appIcon === "document_scanner" || String(root.appName).toLowerCase() === "ocr" || String(root.image).includes("document_scanner"))
     readonly property bool isQrApp: (root.appIcon === "qr_code_scanner" || String(root.appName).toLowerCase().includes("qr reader") || String(root.image).includes("qr_code_scanner"))
-    readonly property bool hasRealImage: root.image != "" && !String(root.image).includes("calendar_month") && !String(root.image).includes("office-calendar") && !String(root.image).includes("done_outline") && !String(root.image).includes("task_alt") && !String(root.image).includes("wifi_tethering") && !String(root.image).includes("document_scanner") && !String(root.image).includes("qr_code_scanner")
-    readonly property bool hasValidSystemIcon: root.appIcon != "" && !isCalendarApp && !isTodoApp && !isHotspotApp && !isOcrApp && !isQrApp && Quickshell.iconPath(root.appIcon, "").length > 0
-    readonly property bool isMaterialSymbol: !hasRealImage && (!hasValidSystemIcon || isCalendarApp || isTodoApp || isHotspotApp || isOcrApp || isQrApp)
+    readonly property bool isSuperActionApp: (root.appIcon === "settings_suggest" || String(root.image).includes("settings_suggest"))
+    readonly property bool hasRealImage: root.image != "" && !String(root.image).includes("calendar_month") && !String(root.image).includes("office-calendar") && !String(root.image).includes("done_outline") && !String(root.image).includes("task_alt") && !String(root.image).includes("wifi_tethering") && !String(root.image).includes("document_scanner") && !String(root.image).includes("qr_code_scanner") && !String(root.image).includes("settings_suggest")
+    readonly property bool hasValidSystemIcon: root.appIcon != "" && !isCalendarApp && !isTodoApp && !isHotspotApp && !isOcrApp && !isQrApp && !isSuperActionApp && Quickshell.iconPath(root.appIcon, "").length > 0
+    readonly property bool isMaterialSymbol: !hasRealImage && (!hasValidSystemIcon || isCalendarApp || isTodoApp || isHotspotApp || isOcrApp || isQrApp || isSuperActionApp)
 
     Loader {
         id: materialSymbolLoader
@@ -60,6 +61,9 @@ MaterialShape { // App icon
                 if (root.isQrApp || root.appIcon === "qr_code_scanner") {
                     return "qr_code_scanner";
                 }
+                if (root.isSuperActionApp || root.appIcon === "settings_suggest") {
+                    return "settings_suggest";
+                }
                 const defaultIcon = NotificationUtils.findSuitableMaterialSymbol("", root.appName)
                 const guessedIcon = NotificationUtils.findSuitableMaterialSymbol(root.summary, root.appName)
                 return (root.urgency == NotificationUrgency.Critical && guessedIcon === defaultIcon) ?
@@ -80,7 +84,7 @@ MaterialShape { // App icon
             id: appIconImage
             implicitSize: root.appIconSize
             asynchronous: true
-            source: (root.isMaterialSymbol || root.isCalendarApp || root.isTodoApp || root.isHotspotApp || root.isOcrApp || root.isQrApp) ? "" : Quickshell.iconPath(root.appIcon, "image-missing")
+            source: (root.isMaterialSymbol || root.isCalendarApp || root.isTodoApp || root.isHotspotApp || root.isOcrApp || root.isQrApp || root.isSuperActionApp) ? "" : Quickshell.iconPath(root.appIcon, "image-missing")
         }
     }
     Loader {
@@ -111,15 +115,15 @@ MaterialShape { // App icon
             }
             Loader {
                 id: notifImageAppIconLoader
-                active: root.appIcon != "" || root.isCalendarApp || root.isTodoApp || root.isHotspotApp || root.isOcrApp || root.isQrApp
+                active: root.appIcon != "" || root.isCalendarApp || root.isTodoApp || root.isHotspotApp || root.isOcrApp || root.isQrApp || root.isSuperActionApp
                 anchors.bottom: parent.bottom
                 anchors.right: parent.right
-                sourceComponent: (root.isCalendarApp || root.isTodoApp || root.isHotspotApp || root.isOcrApp || root.isQrApp || !root.hasValidSystemIcon) ? notifSmallMaterialSymbolComponent : notifSmallAppIconComponent
+                sourceComponent: (root.isCalendarApp || root.isTodoApp || root.isHotspotApp || root.isOcrApp || root.isQrApp || root.isSuperActionApp || !root.hasValidSystemIcon) ? notifSmallMaterialSymbolComponent : notifSmallAppIconComponent
             }
             Component {
                 id: notifSmallMaterialSymbolComponent
                 MaterialSymbol {
-                    text: root.isHotspotApp ? "wifi_tethering" : (root.isCalendarApp ? "calendar_month" : (root.isTodoApp ? "done_outline" : (root.isOcrApp ? "document_scanner" : (root.isQrApp ? "qr_code_scanner" : NotificationUtils.findSuitableMaterialSymbol(root.summary, root.appName)))))
+                    text: root.isHotspotApp ? "wifi_tethering" : (root.isCalendarApp ? "calendar_month" : (root.isTodoApp ? "done_outline" : (root.isOcrApp ? "document_scanner" : (root.isQrApp ? "qr_code_scanner" : (root.isSuperActionApp ? "settings_suggest" : NotificationUtils.findSuitableMaterialSymbol(root.summary, root.appName))))))
                     iconSize: root.smallAppIconSize
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
@@ -130,7 +134,7 @@ MaterialShape { // App icon
                 IconImage {
                     implicitSize: root.smallAppIconSize
                     asynchronous: true
-                    source: (root.isCalendarApp || root.isHotspotApp || root.isOcrApp || root.isQrApp || !root.hasValidSystemIcon) ? "" : Quickshell.iconPath(root.appIcon, "image-missing")
+                    source: (root.isCalendarApp || root.isHotspotApp || root.isOcrApp || root.isQrApp || root.isSuperActionApp || !root.hasValidSystemIcon) ? "" : Quickshell.iconPath(root.appIcon, "image-missing")
                 }
             }
         }
