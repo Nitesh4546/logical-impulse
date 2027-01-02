@@ -63,7 +63,11 @@ AbstractBackgroundWidget {
     // 1x1 hover choreography
     HoverHandler { id: cardHover }
     readonly property bool tinyHover: cardHover.hovered
-    readonly property bool hideLargeControls: (root.spanName === "3x2" || root.spanName === "2x1") && !root.tinyHover
+    readonly property bool hasMedia: {
+        const rawTitle = (root.mprisSource && root.mprisSource.trackTitle ? root.mprisSource.trackTitle : "").trim().toLowerCase();
+        return rawTitle !== "" && rawTitle !== "no media" && rawTitle !== "no music playing";
+    }
+    readonly property bool hideLargeControls: (root.spanName === "3x2" || root.spanName === "2x1" || root.spanName === "1x1") && !root.tinyHover
     readonly property real tinyDrop: root.spanName === "1x1" && !root.tinyHover ? 22 : 0
 
     // Shared card background
@@ -125,6 +129,28 @@ AbstractBackgroundWidget {
             }
         }
 
+        // 2x1: Centered music_off icon when no media is playing (and controls are hidden)
+        Loader {
+            id: mediumPlaceholder
+            z: 1
+            readonly property bool wanted: root.spanName === "2x1" && !root.hasMedia && root.artUrl === "" && root.hideLargeControls
+            active: wanted || opacity > 0.01
+            opacity: wanted ? 1 : 0
+            Behavior on opacity { SpanFade {} }
+            anchors.fill: parent
+            sourceComponent: Item {
+                anchors.fill: parent
+                MaterialSymbol {
+                    anchors.centerIn: parent
+                    text: "music_off"
+                    iconSize: 32
+                    color: Appearance.colors.colPrimary
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+            }
+        }
+
         // 3x2: Title and artist
         Loader {
             id: largeExtras
@@ -174,6 +200,18 @@ AbstractBackgroundWidget {
                         font.weight: Font.DemiBold
                         color: root.artUrl !== "" ? Qt.rgba(1, 1, 1, 0.82) : Functions.ColorUtils.applyAlpha(Appearance.colors.colPrimary, 0.75)
                         elide: Text.ElideRight
+                    }
+
+                    Item { Layout.fillHeight: true }
+
+                    MaterialSymbol {
+                        Layout.alignment: Qt.AlignHCenter
+                        visible: !root.hasMedia && root.artUrl === "" && root.hideLargeControls
+                        opacity: visible ? 1 : 0
+                        Behavior on opacity { SpanFade {} }
+                        text: "music_off"
+                        iconSize: 40
+                        color: Appearance.colors.colPrimary
                     }
 
                     Item { Layout.fillHeight: true }
@@ -252,7 +290,7 @@ AbstractBackgroundWidget {
                     MaterialSymbol {
                         anchors.centerIn: parent
                         visible: root.artUrl === ""
-                        text: "music_note"
+                        text: root.hasMedia ? "music_note" : "music_off"
                         iconSize: 34
                         color: Appearance.colors.colPrimary
                     }
@@ -286,6 +324,7 @@ AbstractBackgroundWidget {
             id: playButton
             objectName: "playButton"
             isPlaying: root.mprisSource ? root.mprisSource.isPlaying : false
+            noMedia: !root.hasMedia
             ringPhase: seeker.phase
             ringWaves: seeker.waves && root.spanName === "2x1"
             ringWaveLevel: root.spanName === "2x1" ? seeker.waveLevel : 0
@@ -339,7 +378,7 @@ AbstractBackgroundWidget {
             behindSpecial: root.behindSpecial
             opacity: (root.progressSlot === null
                 || root.spanName === "2x1"
-                || (root.spanName === "1x1" && !root.tinyHover)) ? 0 : 1
+                || ((root.spanName === "1x1" || root.spanName === "3x2") && !root.tinyHover)) ? 0 : 1
             Behavior on opacity { SpanFade {} }
             visible: opacity > 0
             z: 3
